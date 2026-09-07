@@ -4,7 +4,7 @@ import { SESSION_COOKIE, verifySession } from '@/lib/jwt';
 // Every feature area requires a signed-in account: visitors must register/log in
 // before they can use the dashboard, predictive tools, or crop advisor. Only the
 // landing page and the auth pages themselves are reachable anonymously.
-const PROTECTED_PREFIXES = ['/dashboard', '/predict', '/crop-advisor', '/settings', '/onboarding', '/admin'];
+const PROTECTED_PREFIXES = ['/dashboard', '/settings', '/onboarding', '/admin'];
 const ADMIN_PREFIXES = ['/admin'];
 const AUTH_PAGES = ['/login', '/register'];
 
@@ -43,8 +43,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     '/dashboard/:path*',
-    '/predict/:path*',
-    '/crop-advisor/:path*',
     '/settings/:path*',
     '/onboarding/:path*',
     '/admin/:path*',
