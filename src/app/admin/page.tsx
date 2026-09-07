@@ -87,7 +87,7 @@ export default function AdminDashboardPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">{label}</p>
-                  <p className="text-3xl font-bold tracking-tight">{value}</p>
+                  <p className="text-3xl font-bold tracking-tight font-mono">{value}</p>
                 </div>
                 <Icon className="h-8 w-8 text-primary opacity-70" />
               </div>

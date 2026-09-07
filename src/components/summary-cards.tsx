@@ -17,7 +17,7 @@ const ChangeIndicator = ({ value }: { value: number }) => {
     return (
         <p className="text-xs text-muted-foreground flex items-center">
             {isPositive ? <ArrowUp className="h-4 w-4 text-green-500" /> : <ArrowDown className="h-4 w-4 text-red-500" />}
-            <span className={isPositive ? "text-green-500" : "text-red-500"}>
+            <span className={`${isPositive ? "text-green-500" : "text-red-500"} font-mono`}>
                 {Math.abs(value).toFixed(2)}%
             </span>
             &nbsp;{t('dashboard.summary.change')}
@@ -36,7 +36,7 @@ export function SummaryCards({ landCover }: SummaryCardsProps) {
             <AreaChart className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold font-mono">
                 {landCover.vegetation.endArea.toFixed(2)} km²
             </div>
             <ChangeIndicator value={landCover.vegetation.percentageChange} />
@@ -48,7 +48,7 @@ export function SummaryCards({ landCover }: SummaryCardsProps) {
             <Droplets className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold font-mono">
                 {landCover.water.endArea.toFixed(2)} km²
             </div>
             <ChangeIndicator value={landCover.water.percentageChange} />
@@ -60,7 +60,7 @@ export function SummaryCards({ landCover }: SummaryCardsProps) {
             <Building className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold font-mono">
                 {landCover.builtUp.endArea.toFixed(2)} km²
             </div>
             <ChangeIndicator value={landCover.builtUp.percentageChange} />

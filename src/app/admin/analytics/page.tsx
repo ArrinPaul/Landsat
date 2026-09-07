@@ -50,7 +50,7 @@ export default function AdminAnalyticsPage() {
             <BrainCircuit className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalTokens.toLocaleString()}</div>
+            <div className="text-2xl font-bold font-mono">{totalTokens.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">Across selected period</p>
           </CardContent>
         </Card>
@@ -60,7 +60,7 @@ export default function AdminAnalyticsPage() {
             <CloudRain className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalApiCalls.toLocaleString()}</div>
+            <div className="text-2xl font-bold font-mono">{totalApiCalls.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">Total API requests</p>
           </CardContent>
         </Card>
@@ -70,7 +70,7 @@ export default function AdminAnalyticsPage() {
             <AlertTriangleIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{avgSuccessRate}%</div>
+            <div className="text-2xl font-bold font-mono">{avgSuccessRate}%</div>
             <p className="text-xs text-muted-foreground">Historical consistency</p>
           </CardContent>
         </Card>
@@ -80,7 +80,7 @@ export default function AdminAnalyticsPage() {
             <ServerCog className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">24</div>
+            <div className="text-2xl font-bold font-mono">24</div>
             <p className="text-xs text-muted-foreground">Currently in queue</p>
           </CardContent>
         </Card>
