@@ -80,22 +80,22 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,119,198,0.3),rgba(255,255,255,0))] text-white items-center justify-center p-4">
-      <Link href="/" className="absolute top-8 left-8 flex items-center gap-2 text-white/80 hover:text-white transition-colors">
+    <div className="min-h-screen flex flex-col bg-background items-center justify-center p-4">
+      <Link href="/" className="absolute top-8 left-8 flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
         <Globe2 className="h-6 w-6" />
         <span className="font-bold text-lg tracking-tight">Earth Insights</span>
       </Link>
-      
+
       <div className="w-full max-w-md animate-in fade-in zoom-in-95 duration-700">
         <TiltCard>
-          <div className="flex flex-col space-y-8 bg-black/40 backdrop-blur-xl p-8 rounded-3xl border border-white/10 shadow-2xl [transform:translateZ(30px)]">
+          <div className="flex flex-col space-y-8 bg-card/80 backdrop-blur-xl p-8 rounded-3xl border border-border shadow-2xl [transform:translateZ(30px)]">
             <div className="space-y-2 text-center [transform:translateZ(10px)]">
-              <h1 className="text-3xl font-bold tracking-tight text-white">Welcome back</h1>
-              <p className="text-sm text-gray-400">
+              <h1 className="text-3xl font-bold tracking-tight text-foreground">Welcome back</h1>
+              <p className="text-sm text-muted-foreground">
                 Enter your credentials to access the intelligence dashboard
               </p>
             </div>
-            
+
             <div className="[transform:translateZ(20px)]">
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -104,11 +104,11 @@ function LoginForm() {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-gray-300">Email</FormLabel>
+                          <FormLabel className="text-muted-foreground">Email</FormLabel>
                           <FormControl>
-                            <Input placeholder="you@example.com" className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 h-12" {...field} />
+                            <Input placeholder="you@example.com" className="bg-input border-border text-foreground placeholder:text-muted-foreground h-12" {...field} />
                           </FormControl>
-                          <FormMessage className="text-red-400" />
+                          <FormMessage className="text-destructive" />
                         </FormItem>
                       )}
                     />
@@ -118,13 +118,13 @@ function LoginForm() {
                       render={({ field }) => (
                         <FormItem>
                           <div className="flex items-center justify-between">
-                              <FormLabel className="text-gray-300">Password</FormLabel>
+                              <FormLabel className="text-muted-foreground">Password</FormLabel>
                               <Link href="#" className="text-sm text-primary hover:text-primary/80 transition-colors">Forgot password?</Link>
                           </div>
                           <FormControl>
-                            <Input type="password" placeholder="••••••••" className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 h-12" {...field} />
+                            <Input type="password" placeholder="••••••••" className="bg-input border-border text-foreground placeholder:text-muted-foreground h-12" {...field} />
                           </FormControl>
-                          <FormMessage className="text-red-400" />
+                          <FormMessage className="text-destructive" />
                         </FormItem>
                       )}
                     />
@@ -138,10 +138,10 @@ function LoginForm() {
                   </form>
                 </Form>
             </div>
-            
-            <div className="text-center text-sm text-gray-400 [transform:translateZ(10px)]">
+
+            <div className="text-center text-sm text-muted-foreground [transform:translateZ(10px)]">
               Don&apos;t have an account?{" "}
-              <Link href="/register" className="text-white font-medium hover:underline underline-offset-4">
+              <Link href="/register" className="text-foreground font-medium hover:underline underline-offset-4">
                 Sign up for access
               </Link>
             </div>
