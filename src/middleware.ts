@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE, verifySession } from '@/lib/jwt';
+import { getSupabase } from '@/lib/supabase';
 
 // Every feature area requires a signed-in account: visitors must register/log in
 // before they can use the dashboard, predictive tools, or crop advisor. Only the
@@ -22,6 +23,19 @@ export async function middleware(request: NextRequest) {
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
   const isAdminRoute = ADMIN_PREFIXES.some((p) => pathname.startsWith(p));
   const isAuthPage = AUTH_PAGES.some((p) => pathname.startsWith(p));
+  const isMaintenancePage = pathname === '/maintenance';
+  const isApiRoute = pathname.startsWith('/api');
+
+  if (!isAdminRoute && !isApiRoute && !isMaintenancePage && session?.role !== 'admin') {
+    const { data } = await getSupabase()
+      .from('system_settings')
+      .select('maintenance_mode')
+      .eq('id', 1)
+      .single();
+    if (data?.maintenance_mode) {
+      return NextResponse.redirect(new URL('/maintenance', request.url));
+    }
+  }
 
   if (isProtected && !session) {
     const loginUrl = new URL('/login', request.url);
@@ -42,6 +56,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/',
+    '/maintenance',
     '/dashboard/:path*',
     '/settings/:path*',
     '/onboarding/:path*',
