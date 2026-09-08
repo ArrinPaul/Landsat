@@ -103,7 +103,7 @@ export default function BoundaryMap({ center, initialPolygon, onPolygonChange, f
 
   return (
     <div className="h-[400px] w-full rounded-lg overflow-hidden border">
-      <MapContainer center={center} zoom={13} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
+      <MapContainer center={center} zoom={13} scrollWheelZoom className="h-full w-full">
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

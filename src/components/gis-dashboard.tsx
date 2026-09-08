@@ -17,7 +17,9 @@ interface GISDashboardProps {
 
 type OverlayLayer = 'base' | 'segmentation' | 'anomaly';
 
-const CLASS_COLORS = ['#9ca3af', '#22c55e', '#ef4444', '#3b82f6'];
+// Land-cover classification colors — encode data meaning (bare/vegetation/burned/water),
+// not theme. Never replace with brand tokens.
+const LAND_COVER_CLASS_COLORS = ['#9ca3af', '#22c55e', '#ef4444', '#3b82f6'];
 
 function makeSegmentationOverlay(mask: number[], width: number, height: number, opacity = 0.45): string {
   const safeWidth = Math.max(width, 1);
@@ -26,7 +28,7 @@ function makeSegmentationOverlay(mask: number[], width: number, height: number, 
     .map((classId, idx) => {
       const x = idx % safeWidth;
       const y = Math.floor(idx / safeWidth);
-      const fill = CLASS_COLORS[classId] ?? CLASS_COLORS[0];
+      const fill = LAND_COVER_CLASS_COLORS[classId] ?? LAND_COVER_CLASS_COLORS[0];
       return `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}" fill-opacity="${opacity}" />`;
     })
     .join('');
@@ -213,8 +215,8 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                 aria-hidden="true"
               >
                 <div className="h-full w-[2px] bg-white shadow-[0_0_4px_rgba(0,0,0,0.5)]" />
-                <div className="absolute w-6 h-8 bg-white rounded shadow-md flex items-center justify-center border border-gray-200">
-                  <ArrowLeftRight className="h-3 w-3 text-gray-600" />
+                <div className="absolute w-6 h-8 bg-white rounded shadow-md flex items-center justify-center border border-border">
+                  <ArrowLeftRight className="h-3 w-3 text-muted-foreground" />
                 </div>
               </div>
             </div>
