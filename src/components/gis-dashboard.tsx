@@ -215,8 +215,8 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                 aria-hidden="true"
               >
                 <div className="h-full w-[2px] bg-white shadow-[0_0_4px_rgba(0,0,0,0.5)]" />
-                <div className="absolute w-6 h-8 bg-white rounded shadow-md flex items-center justify-center border border-border">
-                  <ArrowLeftRight className="h-3 w-3 text-muted-foreground" />
+                <div className="absolute w-6 h-8 bg-white rounded shadow-md flex items-center justify-center border border-gray-200">
+                  <ArrowLeftRight className="h-3 w-3 text-gray-600" />
                 </div>
               </div>
             </div>
