@@ -26,13 +26,24 @@ export async function middleware(request: NextRequest) {
   const isMaintenancePage = pathname === '/maintenance';
   const isApiRoute = pathname.startsWith('/api');
 
-  if (!isAdminRoute && !isApiRoute && !isMaintenancePage && session?.role !== 'admin') {
-    const { data } = await getSupabase()
-      .from('system_settings')
-      .select('maintenance_mode')
-      .eq('id', 1)
-      .single();
-    if (data?.maintenance_mode) {
+  if (!isAdminRoute && !isApiRoute && !isMaintenancePage && !isAuthPage && session?.role !== 'admin') {
+    let maintenanceMode = false;
+    try {
+      const { data, error } = await getSupabase()
+        .from('system_settings')
+        .select('maintenance_mode')
+        .eq('id', 1)
+        .single();
+      if (!error) {
+        maintenanceMode = Boolean(data?.maintenance_mode);
+      }
+    } catch {
+      // Fail open: if the Supabase query throws (network failure, missing
+      // env vars, timeout, etc.), never let it crash the middleware and
+      // take down every matched route. Treat it as maintenance_mode=false.
+      maintenanceMode = false;
+    }
+    if (maintenanceMode) {
       return NextResponse.redirect(new URL('/maintenance', request.url));
     }
   }
