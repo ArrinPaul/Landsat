@@ -97,15 +97,15 @@ export default function AdminAnalyticsPage() {
               <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorTokens" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.8} />
-                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} />
+                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="date" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value / 1000}k`} />
                 <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.3} />
                 <Tooltip />
-                <Area type="monotone" dataKey="aiTokens" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorTokens)" />
+                <Area type="monotone" dataKey="aiTokens" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorTokens)" />
               </AreaChart>
             </ResponsiveContainer>
           </CardContent>
