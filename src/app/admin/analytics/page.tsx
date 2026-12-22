@@ -1,9 +1,20 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, Bar, BarChart, Legend } from "recharts";
-import { BrainCircuit, CloudRain, ServerCog, Loader2 } from "lucide-react";
+import { useEffect, useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Bar,
+  BarChart,
+  Legend,
+} from 'recharts';
+import { BrainCircuit, CloudRain, ServerCog, Loader2 } from 'lucide-react';
 
 export default function AdminAnalyticsPage() {
   const [data, setData] = useState<any[]>([]);
@@ -11,8 +22,8 @@ export default function AdminAnalyticsPage() {
 
   useEffect(() => {
     fetch('/api/admin/analytics')
-      .then(res => res.json())
-      .then(json => {
+      .then((res) => res.json())
+      .then((json) => {
         if (json.data) {
           setData(json.data);
         }
@@ -32,15 +43,18 @@ export default function AdminAnalyticsPage() {
   // Calculate totals for summary cards
   const totalTokens = data.reduce((sum, day) => sum + (day.aiTokens || 0), 0);
   const totalApiCalls = data.reduce((sum, day) => sum + (day.weatherCalls || 0), 0);
-  const avgSuccessRate = data.length > 0 
-    ? Math.round(data.reduce((sum, day) => sum + (day.successRate || 100), 0) / data.length)
-    : 100;
+  const avgSuccessRate =
+    data.length > 0
+      ? Math.round(data.reduce((sum, day) => sum + (day.successRate || 100), 0) / data.length)
+      : 100;
 
   return (
     <div className="space-y-6 max-w-6xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">System Analytics</h1>
-        <p className="text-muted-foreground text-sm">Monitor AI token usage and external API performance.</p>
+        <p className="text-muted-foreground text-sm">
+          Monitor AI token usage and external API performance.
+        </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -90,7 +104,9 @@ export default function AdminAnalyticsPage() {
         <Card className="col-span-1">
           <CardHeader>
             <CardTitle>AI Token Usage (Groq/Gemini)</CardTitle>
-            <CardDescription>Daily tokens consumed by crop yield and metrics predictions.</CardDescription>
+            <CardDescription>
+              Daily tokens consumed by crop yield and metrics predictions.
+            </CardDescription>
           </CardHeader>
           <CardContent className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -102,10 +118,21 @@ export default function AdminAnalyticsPage() {
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="date" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value / 1000}k`} />
+                <YAxis
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(value) => `${value / 1000}k`}
+                />
                 <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.3} />
                 <Tooltip />
-                <Area type="monotone" dataKey="aiTokens" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorTokens)" />
+                <Area
+                  type="monotone"
+                  dataKey="aiTokens"
+                  stroke="#8b5cf6"
+                  fillOpacity={1}
+                  fill="url(#colorTokens)"
+                />
               </AreaChart>
             </ResponsiveContainer>
           </CardContent>
@@ -124,8 +151,20 @@ export default function AdminAnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.3} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="success" stackId="a" fill="#10b981" radius={[0, 0, 4, 4]} name="Successful Calls" />
-                <Bar dataKey="failed" stackId="a" fill="#ef4444" radius={[4, 4, 0, 0]} name="Failed Calls" />
+                <Bar
+                  dataKey="success"
+                  stackId="a"
+                  fill="#10b981"
+                  radius={[0, 0, 4, 4]}
+                  name="Successful Calls"
+                />
+                <Bar
+                  dataKey="failed"
+                  stackId="a"
+                  fill="#ef4444"
+                  radius={[4, 4, 0, 0]}
+                  name="Failed Calls"
+                />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

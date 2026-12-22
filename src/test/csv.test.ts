@@ -22,7 +22,10 @@ describe('csv helpers', () => {
   });
 
   it('parses quoted date/value rows with commas and escaped quotes', () => {
-    const parsed = parseCsv('date,value\n"2026-01-01","0.55"\n"2026-01,02","0.61"\n"2026-01-03","""0.73"""', t);
+    const parsed = parseCsv(
+      'date,value\n"2026-01-01","0.55"\n"2026-01,02","0.61"\n"2026-01-03","""0.73"""',
+      t
+    );
 
     if ('error' in parsed) {
       throw new Error(parsed.error);

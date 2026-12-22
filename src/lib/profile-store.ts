@@ -56,7 +56,11 @@ function toProfile(row: any): Profile {
 
 export async function getProfile(userId: string): Promise<Profile | null> {
   const supabase = getSupabase();
-  const { data, error } = await supabase.from('profiles').select('*').eq('user_id', userId).single();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('user_id', userId)
+    .single();
   if (error || !data) {
     return null;
   }

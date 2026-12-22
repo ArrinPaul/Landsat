@@ -20,7 +20,6 @@ describe('getMoistureLevel (volumetric water content in m³/m³)', () => {
     expect(getMoistureLevel(MOISTURE_DRY_BELOW)).toBe('Optimal');
     expect(getMoistureLevel(MOISTURE_WET_ABOVE)).toBe('Optimal');
   });
-
 });
 
 describe('formatVwcPercent', () => {

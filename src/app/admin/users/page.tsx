@@ -1,21 +1,28 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Loader2, Search, ChevronLeft, ChevronRight, Settings2, Download } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Loader2, Search, ChevronLeft, ChevronRight, Settings2, Download } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
@@ -23,9 +30,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+} from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 type UserRow = {
   id: string;
@@ -38,7 +45,13 @@ type UserRow = {
   last_login_at: string | null;
 };
 
-const EditUserDialog = ({ user, onUpdate }: { user: UserRow, onUpdate: (u: Partial<UserRow>) => Promise<void> }) => {
+const EditUserDialog = ({
+  user,
+  onUpdate,
+}: {
+  user: UserRow;
+  onUpdate: (u: Partial<UserRow>) => Promise<void>;
+}) => {
   const [name, setName] = useState(user.name);
   const [role, setRole] = useState(user.role);
   const [disabled, setDisabled] = useState(user.disabled);
@@ -73,7 +86,9 @@ const EditUserDialog = ({ user, onUpdate }: { user: UserRow, onUpdate: (u: Parti
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit User</DialogTitle>
-          <DialogDescription>Make changes to the user&apos;s profile and permissions.</DialogDescription>
+          <DialogDescription>
+            Make changes to the user&apos;s profile and permissions.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
@@ -103,7 +118,9 @@ const EditUserDialog = ({ user, onUpdate }: { user: UserRow, onUpdate: (u: Parti
           </div>
         </div>
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
           <Button onClick={handleSave} disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
             Save Changes
@@ -116,9 +133,9 @@ const EditUserDialog = ({ user, onUpdate }: { user: UserRow, onUpdate: (u: Parti
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [search, setSearch] = useState("");
-  const [role, setRole] = useState("all");
-  const [onboarding, setOnboarding] = useState("all");
+  const [search, setSearch] = useState('');
+  const [role, setRole] = useState('all');
+  const [onboarding, setOnboarding] = useState('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -128,18 +145,18 @@ export default function AdminUsersPage() {
   const updateUser = async (updates: Partial<UserRow>) => {
     try {
       const res = await fetch(`/api/admin/users/${updates.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || "Failed to update user");
+        throw new Error(data.error || 'Failed to update user');
       }
       setUsers((prev) => prev.map((u) => (u.id === updates.id ? { ...u, ...updates } : u)));
-      toast({ title: "Success", description: "User updated successfully." });
+      toast({ title: 'Success', description: 'User updated successfully.' });
     } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
     }
   };
 
@@ -147,9 +164,9 @@ export default function AdminUsersPage() {
     const controller = new AbortController();
     setLoading(true);
     const params = new URLSearchParams({ page: String(page) });
-    if (search) params.set("search", search);
-    if (role !== "all") params.set("role", role);
-    if (onboarding !== "all") params.set("onboarding", onboarding);
+    if (search) params.set('search', search);
+    if (role !== 'all') params.set('role', role);
+    if (onboarding !== 'all') params.set('onboarding', onboarding);
 
     const timeout = setTimeout(() => {
       fetch(`/api/admin/users?${params.toString()}`, { signal: controller.signal })
@@ -171,8 +188,17 @@ export default function AdminUsersPage() {
 
   const handleExportCSV = () => {
     if (users.length === 0) return;
-    const headers = ["ID", "Name", "Email", "Role", "Disabled", "Onboarding Completed", "Created At", "Last Login At"];
-    const rows = users.map(u => [
+    const headers = [
+      'ID',
+      'Name',
+      'Email',
+      'Role',
+      'Disabled',
+      'Onboarding Completed',
+      'Created At',
+      'Last Login At',
+    ];
+    const rows = users.map((u) => [
       u.id,
       `"${u.name.replace(/"/g, '""')}"`,
       `"${u.email.replace(/"/g, '""')}"`,
@@ -180,14 +206,14 @@ export default function AdminUsersPage() {
       u.disabled,
       u.onboarding_completed,
       u.created_at,
-      u.last_login_at || ""
+      u.last_login_at || '',
     ]);
-    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `users_${new Date().toISOString().split('T')[0]}.csv`);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `users_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -287,7 +313,9 @@ export default function AdminUsersPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground">{u.email}</TableCell>
                       <TableCell>
-                        <Badge variant={u.role === "admin" ? "default" : "secondary"}>{u.role}</Badge>
+                        <Badge variant={u.role === 'admin' ? 'default' : 'secondary'}>
+                          {u.role}
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         {u.onboarding_completed ? (

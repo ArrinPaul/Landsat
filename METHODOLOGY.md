@@ -57,11 +57,11 @@ Here $\bar\phi$ is the polygon's mean latitude. This is a cheap approximation th
 
 ## 3. Imagery sources and cloud filtering
 
-| Source | Earth Engine collection | Pixel size | Cloud filter |
-| :--- | :--- | :---: | :--- |
-| `sentinel2` | `COPERNICUS/S2_SR_HARMONIZED` | 10 m | `CLOUDY_PIXEL_PERCENTAGE` < 75 |
-| `landsat` | `LANDSAT/LC09/C02/T1_L2` merged with `LANDSAT/LC08/C02/T1_L2` | 30 m | `CLOUD_COVER` < 75 |
-| `modis` | `MODIS/061/MOD09GA` | 500 m | none |
+| Source      | Earth Engine collection                                       | Pixel size | Cloud filter                   |
+| :---------- | :------------------------------------------------------------ | :--------: | :----------------------------- |
+| `sentinel2` | `COPERNICUS/S2_SR_HARMONIZED`                                 |    10 m    | `CLOUDY_PIXEL_PERCENTAGE` < 75 |
+| `landsat`   | `LANDSAT/LC09/C02/T1_L2` merged with `LANDSAT/LC08/C02/T1_L2` |    30 m    | `CLOUD_COVER` < 75             |
+| `modis`     | `MODIS/061/MOD09GA`                                           |   500 m    | none                           |
 
 Scenes are kept if they overlap the area of interest and fall within the chosen date range. The cloud threshold is a scene-level filter, not a per-pixel mask. A scene with 70% cloud cover is kept. If no scene survives, the job fails with a "no valid satellite imagery" error.
 
@@ -71,11 +71,11 @@ Landsat and MODIS surface-reflectance bands are stored as scaled integers and ar
 
 $$\rho = \text{DN}\cdot s + o$$
 
-| Source | Scale $s$ | Offset $o$ |
-| :--- | :---: | :---: |
-| Landsat Collection 2 Level 2 | 0.0000275 | −0.2 |
-| MODIS MOD09GA | 0.0001 | 0 |
-| Sentinel-2 SR | none applied | none applied |
+| Source                       |  Scale $s$   |  Offset $o$  |
+| :--------------------------- | :----------: | :----------: |
+| Landsat Collection 2 Level 2 |  0.0000275   |     −0.2     |
+| MODIS MOD09GA                |    0.0001    |      0       |
+| Sentinel-2 SR                | none applied | none applied |
 
 Because the indices are ratios, scaling matters mainly for the Landsat offset and for reflectance values shown on their own.
 
@@ -85,21 +85,21 @@ Each index is a normalized difference of two bands, which runs from −1 to 1:
 
 $$\text{ND}(A, B) = \frac{A - B}{A + B}$$
 
-| Index | Formula | What it indicates |
-| :--- | :--- | :--- |
-| **NDVI** | $\text{ND}(\text{NIR},\ \text{Red})$ | Green vegetation vigour and density |
-| **NDWI** | $\text{ND}(\text{Green},\ \text{NIR})$ | Open water (positive values) |
-| **NDBI** | $\text{ND}(\text{SWIR1},\ \text{NIR})$ | Built-up and bare surfaces |
-| **NBR** | $\text{ND}(\text{NIR},\ \text{SWIR2})$ | Burn severity and regrowth |
+| Index    | Formula                                | What it indicates                   |
+| :------- | :------------------------------------- | :---------------------------------- |
+| **NDVI** | $\text{ND}(\text{NIR},\ \text{Red})$   | Green vegetation vigour and density |
+| **NDWI** | $\text{ND}(\text{Green},\ \text{NIR})$ | Open water (positive values)        |
+| **NDBI** | $\text{ND}(\text{SWIR1},\ \text{NIR})$ | Built-up and bare surfaces          |
+| **NBR**  | $\text{ND}(\text{NIR},\ \text{SWIR2})$ | Burn severity and regrowth          |
 
 Band assignments per sensor:
 
-| Index | Sentinel-2 | Landsat 8/9 | MODIS |
-| :--- | :--- | :--- | :--- |
-| NDVI | B8, B4 | SR_B5, SR_B4 | sur_refl_b02, sur_refl_b01 |
-| NDWI | B3, B8 | SR_B3, SR_B5 | sur_refl_b04, sur_refl_b02 |
-| NDBI | B11, B8 | SR_B6, SR_B5 | sur_refl_b06, sur_refl_b02 |
-| NBR | B8A, B12 | SR_B5, SR_B7 | sur_refl_b02, sur_refl_b07 |
+| Index | Sentinel-2 | Landsat 8/9  | MODIS                      |
+| :---- | :--------- | :----------- | :------------------------- |
+| NDVI  | B8, B4     | SR_B5, SR_B4 | sur_refl_b02, sur_refl_b01 |
+| NDWI  | B3, B8     | SR_B3, SR_B5 | sur_refl_b04, sur_refl_b02 |
+| NDBI  | B11, B8    | SR_B6, SR_B5 | sur_refl_b06, sur_refl_b02 |
+| NBR   | B8A, B12   | SR_B5, SR_B7 | sur_refl_b02, sur_refl_b07 |
 
 The raw spectral bands (B1 to B12 for Sentinel-2) are also returned as time series. A band that a sensor does not provide is left out and not filled with empty points.
 
@@ -118,12 +118,12 @@ The mean is computed at the source's native pixel size. Points are sorted by acq
 
 Every pixel is assigned to one of four classes by fixed rules on the three indices. The rules are checked in this order, and the first match wins:
 
-| Order | Class | Rule |
-| :---: | :--- | :--- |
-| 1 | Water | $\text{NDWI} > 0$ |
-| 2 | Vegetation | $\text{NDVI} > 0.2$ (and not water) |
-| 3 | Built-up | $\text{NDBI} > 0$ (and neither water nor vegetation) |
-| 4 | Other | none of the above |
+| Order | Class      | Rule                                                 |
+| :---: | :--------- | :--------------------------------------------------- |
+|   1   | Water      | $\text{NDWI} > 0$                                    |
+|   2   | Vegetation | $\text{NDVI} > 0.2$ (and not water)                  |
+|   3   | Built-up   | $\text{NDBI} > 0$ (and neither water nor vegetation) |
+|   4   | Other      | none of the above                                    |
 
 The same rules drive both the area statistics and the pixel grid shown on the map (class codes 0 other, 1 vegetation, 2 built-up, 3 water).
 
@@ -151,7 +151,7 @@ Special cases follow `getPercentageChange`: if the starting area is 0, the resul
 
 $$m = \frac{|\Delta\text{NDVI}| + |\Delta\text{NDWI}| + |\Delta\text{NDBI}|}{3}$$
 
-**Index trends** passed to the AI summary compare the first and last point of each index series. A change above +0.05 is labelled *increasing*, below −0.05 *decreasing*, and anything in between *stable*.
+**Index trends** passed to the AI summary compare the first and last point of each index series. A change above +0.05 is labelled _increasing_, below −0.05 _decreasing_, and anything in between _stable_.
 
 Only two scenes are compared, so a cloudy, hazy or off-season start or end scene can produce a change that does not reflect real land-cover shift. Choose date ranges with that in mind.
 
@@ -170,11 +170,11 @@ No correlation, $R^2$ or regression line is computed, and matching ignores the d
 - **Geocoding:** place names are resolved with OpenStreetMap's Nominatim.
 - **Historical baseline is simulated.** `src/ai/tools/get-historical-baseline.ts` does not query any data. It returns fixed numbers by latitude band, and a code comment says so.
 
-| Latitude | Described as | Baseline NDVI | Baseline NDWI |
-| :--- | :--- | :---: | :---: |
-| below 23.5° | Tropical | 0.7 | 0.1 |
-| 23.5° to 50° | Temperate | 0.5 | −0.1 |
-| above 50° | Polar or subpolar | 0.2 | 0.2 |
+| Latitude     | Described as      | Baseline NDVI | Baseline NDWI |
+| :----------- | :---------------- | :-----------: | :-----------: |
+| below 23.5°  | Tropical          |      0.7      |      0.1      |
+| 23.5° to 50° | Temperate         |      0.5      |     −0.1      |
+| above 50°    | Polar or subpolar |      0.2      |      0.2      |
 
 These values are placeholders. They are passed to the AI change summary as context, so the generated text may describe a site as differing from a "baseline" that is not real. Treat any baseline comparison in the AI text as unreliable.
 
@@ -193,7 +193,8 @@ Inputs are sanitized before they reach a model, outputs are validated against Zo
 
 $$\text{confidence} = \mathrm{clamp}\!\left(1 - \frac{\overline{\text{cloud}\%}}{100},\ 0,\ 1\right)$$
 
-  where the cloud value is the mean scene-level cloud percentage over the collection. It measures **input quality**, not classifier accuracy. For MODIS, which has no cloud property here, the mean defaults to 100% and the confidence shows 0.
+where the cloud value is the mean scene-level cloud percentage over the collection. It measures **input quality**, not classifier accuracy. For MODIS, which has no cloud property here, the mean defaults to 100% and the confidence shows 0.
+
 - **Job concurrency:** by default 2 Earth Engine jobs run at once per server instance (`JOB_QUEUE_CONCURRENCY`).
 
 ## 13. Assumptions and limitations

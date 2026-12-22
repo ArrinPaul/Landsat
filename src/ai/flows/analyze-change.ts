@@ -12,12 +12,9 @@ import { z } from 'genkit';
 import { executePromptWithFallback, safeParseAIJson } from '@/ai/ai-utils';
 
 // Define the Change Classification categories as per ROADMAP.md
-const ChangeClassificationSchema = z.enum([
-  'Normal',
-  'Transitional',
-  'Concerning',
-  'Critical'
-]).describe('The classification of the detected change.');
+const ChangeClassificationSchema = z
+  .enum(['Normal', 'Transitional', 'Concerning', 'Critical'])
+  .describe('The classification of the detected change.');
 
 export type ChangeClassification = z.infer<typeof ChangeClassificationSchema>;
 
@@ -40,8 +37,13 @@ const AnalyzeChangeInputSchema = z.object({
     start: z.string(),
     end: z.string(),
   }),
-  metrics: z.array(MetricSummarySchema).describe('List of computed metrics (NDVI, NDWI, etc.) with their values and changes.'),
-  historicalContext: z.string().optional().describe('Optional historical context or baseline description.'),
+  metrics: z
+    .array(MetricSummarySchema)
+    .describe('List of computed metrics (NDVI, NDWI, etc.) with their values and changes.'),
+  historicalContext: z
+    .string()
+    .optional()
+    .describe('Optional historical context or baseline description.'),
 });
 
 export type AnalyzeChangeInput = z.infer<typeof AnalyzeChangeInputSchema>;
@@ -50,27 +52,32 @@ export type AnalyzeChangeInput = z.infer<typeof AnalyzeChangeInputSchema>;
 const AnalyzeChangeOutputSchema = z.object({
   classification: ChangeClassificationSchema,
   confidenceScore: z.number().min(0).max(1).describe('Confidence score between 0 and 1.'),
-  explanation: z.string().describe('A human-readable explanation of the change, providing context and potential causes.'),
-  recommendedAction: z.string().describe('A recommended course of action (e.g., Monitor, Flag, Summarize).'),
+  explanation: z
+    .string()
+    .describe(
+      'A human-readable explanation of the change, providing context and potential causes.'
+    ),
+  recommendedAction: z
+    .string()
+    .describe('A recommended course of action (e.g., Monitor, Flag, Summarize).'),
 });
 
 export type AnalyzeChangeOutput = z.infer<typeof AnalyzeChangeOutputSchema>;
 
 // Schema for the Prompt Input (flattened metrics to string)
 const PromptInputSchema = z.object({
-    location: z.object({
-      latitude: z.number(),
-      longitude: z.number(),
-      description: z.string().optional(),
-    }),
-    dateRange: z.object({
-      start: z.string(),
-      end: z.string(),
-    }),
-    metricsText: z.string(),
-    historicalContext: z.string().optional(),
+  location: z.object({
+    latitude: z.number(),
+    longitude: z.number(),
+    description: z.string().optional(),
+  }),
+  dateRange: z.object({
+    start: z.string(),
+    end: z.string(),
+  }),
+  metricsText: z.string(),
+  historicalContext: z.string().optional(),
 });
-
 
 const analyzeChangePrompt = ai.definePrompt({
   name: 'analyzeChangePrompt',
@@ -122,34 +129,42 @@ const analyzeChangePrompt = ai.definePrompt({
 
 export async function analyzeChange(input: AnalyzeChangeInput): Promise<AnalyzeChangeOutput> {
   // Format metrics into a clear string
-  const metricsText = input.metrics.map(m => 
-    `* Metric: ${m.name} | Value: ${m.value?.toFixed(2) ?? 'N/A'} | Change: ${m.change?.toFixed(2) ?? 'N/A'} | Trend: ${m.trend}`
-  ).join('\n');
+  const metricsText = input.metrics
+    .map(
+      (m) =>
+        `* Metric: ${m.name} | Value: ${m.value?.toFixed(2) ?? 'N/A'} | Change: ${m.change?.toFixed(2) ?? 'N/A'} | Trend: ${m.trend}`
+    )
+    .join('\n');
 
   const promptInput = {
-      location: input.location,
-      dateRange: input.dateRange,
-      historicalContext: input.historicalContext,
-      metricsText
+    location: input.location,
+    dateRange: input.dateRange,
+    historicalContext: input.historicalContext,
+    metricsText,
   };
 
-  const response = await executePromptWithFallback(analyzeChangePrompt, promptInput, undefined, 'analyze-change');
+  const response = await executePromptWithFallback(
+    analyzeChangePrompt,
+    promptInput,
+    undefined,
+    'analyze-change'
+  );
   const textResponse = response.text;
 
   if (!textResponse) {
-    throw new Error("The AI model did not return a change analysis output.");
+    throw new Error('The AI model did not return a change analysis output.');
   }
 
   try {
     return safeParseAIJson(textResponse, (data: any) => {
-        // Handle common hallucination of "changeClassification"
-        if (data.changeClassification && !data.classification) {
-            data.classification = data.changeClassification;
-        }
-        return AnalyzeChangeOutputSchema.parse(data);
+      // Handle common hallucination of "changeClassification"
+      if (data.changeClassification && !data.classification) {
+        data.classification = data.changeClassification;
+      }
+      return AnalyzeChangeOutputSchema.parse(data);
     });
   } catch (e) {
-    console.error("Failed to parse JSON response from AI:", textResponse);
-    throw new Error("AI returned invalid JSON format.");
+    console.error('Failed to parse JSON response from AI:', textResponse);
+    throw new Error('AI returned invalid JSON format.');
   }
 }

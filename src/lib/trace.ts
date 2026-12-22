@@ -14,7 +14,10 @@ export function createRequestId(): string {
   return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function withTraceContext<T>(context: Omit<TraceContext, 'startedAt'>, fn: () => Promise<T>): Promise<T> {
+export function withTraceContext<T>(
+  context: Omit<TraceContext, 'startedAt'>,
+  fn: () => Promise<T>
+): Promise<T> {
   return storage.run({ ...context, startedAt: Date.now() }, fn);
 }
 

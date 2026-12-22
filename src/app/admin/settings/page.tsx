@@ -1,20 +1,20 @@
-"use client";
+'use client';
 
-import { Save, BellRing, Database } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { useToast } from "@/hooks/use-toast";
+import { Save, BellRing, Database } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AdminSettingsPage() {
   const { toast } = useToast();
 
   const handleSave = () => {
     toast({
-      title: "Settings Saved",
-      description: "This is a mock settings page. Settings were not actually saved.",
+      title: 'Settings Saved',
+      description: 'This is a mock settings page. Settings were not actually saved.',
     });
   };
 
@@ -33,7 +33,8 @@ export default function AdminSettingsPage() {
               <CardTitle>Maintenance Mode</CardTitle>
             </div>
             <CardDescription>
-              Take the system offline for non-admin users to perform database upgrades or maintenance.
+              Take the system offline for non-admin users to perform database upgrades or
+              maintenance.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -59,9 +60,7 @@ export default function AdminSettingsPage() {
               <BellRing className="h-5 w-5 text-primary" />
               <CardTitle>System Notifications</CardTitle>
             </div>
-            <CardDescription>
-              Configure automated alerts sent to administrators.
-            </CardDescription>
+            <CardDescription>Configure automated alerts sent to administrators.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">

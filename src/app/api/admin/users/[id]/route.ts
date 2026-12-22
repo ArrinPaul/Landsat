@@ -20,7 +20,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const [{ data: user, error }, profile, { data: events }] = await Promise.all([
     supabase
       .from('users')
-      .select('id, name, email, role, onboarding_completed, onboarding_step, disabled, created_at, last_login_at')
+      .select(
+        'id, name, email, role, onboarding_completed, onboarding_step, disabled, created_at, last_login_at'
+      )
       .eq('id', id)
       .single(),
     getProfile(id),

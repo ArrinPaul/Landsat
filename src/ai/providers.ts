@@ -3,7 +3,6 @@
  * Providers: Groq (primary), HuggingFace (fallback)
  */
 
-
 import Groq from 'groq-sdk';
 import { logger } from '@/lib/logger';
 import { redactSensitive } from '@/lib/security';
@@ -26,7 +25,10 @@ export interface GenerationResponse {
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
   let timeoutId: NodeJS.Timeout | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs);
+    timeoutId = setTimeout(
+      () => reject(new Error(`${label} timed out after ${timeoutMs}ms`)),
+      timeoutMs
+    );
   });
 
   try {
@@ -55,8 +57,10 @@ export async function generateWithGroq(
   }
 
   const client = new Groq({ apiKey });
-  
-  const modelsToTry = config?.model ? [config.model] : ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'groq/compound'];
+
+  const modelsToTry = config?.model
+    ? [config.model]
+    : ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'groq/compound'];
   let lastErr: Error | null = null;
 
   for (const model of modelsToTry) {
@@ -75,19 +79,23 @@ export async function generateWithGroq(
           provider: 'groq',
           tokens_used: response.usage?.total_tokens || 0,
           is_success: true,
-          metadata: { model }
+          metadata: { model },
         });
         return { text, provider: 'groq', model };
       }
     } catch (err: any) {
       lastErr = err;
-      logger.warn('groq_model_attempt_failed', { scope: 'ai.providers', model, error: err.message });
+      logger.warn('groq_model_attempt_failed', {
+        scope: 'ai.providers',
+        model,
+        error: err.message,
+      });
       await logSystemMetric({
         metric_type: 'ai_generation',
         provider: 'groq',
         is_success: false,
         error_message: err.message,
-        metadata: { model }
+        metadata: { model },
       });
     }
   }
@@ -113,30 +121,27 @@ export async function generateWithHuggingFace(
 
   // Use a model that supports text-generation on HF Inference API
   const model = config?.model || 'Qwen/Qwen2.5-72B-Instruct';
-  
+
   // Use the serverless inference endpoint with router
   const controller = new AbortController();
   const timeoutMs = config?.timeoutMs || 15000;
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  const response = await fetch(
-    `https://router.huggingface.co/hf-inference/models/${model}`,
-    {
-      headers: { 
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
+  const response = await fetch(`https://router.huggingface.co/hf-inference/models/${model}`, {
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    method: 'POST',
+    signal: controller.signal,
+    body: JSON.stringify({
+      inputs: `<s>[INST] ${prompt} [/INST]`,
+      parameters: {
+        max_new_tokens: config?.maxTokens || 1024,
+        return_full_text: false,
       },
-      method: 'POST',
-      signal: controller.signal,
-      body: JSON.stringify({
-        inputs: `<s>[INST] ${prompt} [/INST]`,
-        parameters: {
-          max_new_tokens: config?.maxTokens || 1024,
-          return_full_text: false,
-        },
-      }),
-    }
-  );
+    }),
+  });
   clearTimeout(timeoutId);
 
   if (!response.ok) {
@@ -179,10 +184,7 @@ export enum AIProvider {
   HUGGINGFACE = 'huggingface',
 }
 
-export const PROVIDER_ORDER: AIProvider[] = [
-  AIProvider.GROQ,
-  AIProvider.HUGGINGFACE,
-];
+export const PROVIDER_ORDER: AIProvider[] = [AIProvider.GROQ, AIProvider.HUGGINGFACE];
 
 const providerMap: Record<AIProvider, typeof generateWithGroq> = {
   [AIProvider.GROQ]: generateWithGroq,
@@ -201,9 +203,7 @@ export interface GenerateOptions {
  * Generate text using multiple providers with automatic fallback
  * Tries providers in order until one succeeds
  */
-export async function generateWithFallback(
-  options: GenerateOptions
-): Promise<GenerationResponse> {
+export async function generateWithFallback(options: GenerateOptions): Promise<GenerationResponse> {
   const providers = options.providers || PROVIDER_ORDER;
   const maxRetries = Math.min(options.maxRetries || 3, 5);
   const timeoutMs = options.timeoutMs || 15000;
@@ -213,8 +213,13 @@ export async function generateWithFallback(
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       try {
         const generateFn = providerMap[provider];
-        logger.info('provider_attempt', { scope: 'ai.providers', provider, attempt: attempt + 1, maxRetries });
-        
+        logger.info('provider_attempt', {
+          scope: 'ai.providers',
+          provider,
+          attempt: attempt + 1,
+          maxRetries,
+        });
+
         const response = await withTimeout(
           generateFn(options.prompt, { ...options.config, timeoutMs }),
           timeoutMs,
@@ -225,7 +230,7 @@ export async function generateWithFallback(
       } catch (error: any) {
         lastError = error;
         const errorMsg = error.message || String(error);
-        
+
         logger.warn('provider_failure', {
           scope: 'ai.providers',
           provider,
@@ -248,7 +253,7 @@ export async function generateWithFallback(
         ) {
           const delayMs = Math.min(1000 * Math.pow(2, attempt), 10000);
           logger.info('provider_rate_limited_retry', { scope: 'ai.providers', provider, delayMs });
-          await new Promise(resolve => setTimeout(resolve, delayMs));
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
           continue;
         }
 
@@ -258,9 +263,7 @@ export async function generateWithFallback(
     }
   }
 
-  throw new Error(
-    `All AI providers failed. Last error: ${lastError?.message || 'Unknown'}`
-  );
+  throw new Error(`All AI providers failed. Last error: ${lastError?.message || 'Unknown'}`);
 }
 
 // ============================================================================

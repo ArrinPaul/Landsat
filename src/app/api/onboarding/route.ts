@@ -49,7 +49,10 @@ export async function POST(req: Request) {
   const body = await req.json();
   const result = saveSchema.safeParse(body);
   if (!result.success) {
-    return NextResponse.json({ error: 'Invalid input', details: result.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Invalid input', details: result.error.flatten() },
+      { status: 400 }
+    );
   }
 
   const { step, data, complete } = result.data;

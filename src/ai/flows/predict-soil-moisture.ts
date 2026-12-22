@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -15,44 +14,63 @@ import { describeSoil } from '@/lib/data/soilgrids';
 
 const PredictSoilMoistureInputSchema = z.object({
   latitude: z.number().describe('The latitude of the location.'),
-  longitude: z.number().describe('The longitude of the location.'),  soilData: z.string().optional().describe('Real soil data from Open-Meteo Soil API in JSON string format.'),});
+  longitude: z.number().describe('The longitude of the location.'),
+  soilData: z
+    .string()
+    .optional()
+    .describe('Real soil data from Open-Meteo Soil API in JSON string format.'),
+});
 export type PredictSoilMoistureInput = z.infer<typeof PredictSoilMoistureInputSchema>;
 
 const PredictSoilMoistureOutputSchema = z.object({
-    volumetricWaterContent: z.number().describe("The actual soil moisture as a percentage of volumetric water content (e.g., 25.5 for 25.5%)."),
-    summary: z.string().describe("A brief summary of the soil moisture conditions (e.g., 'Optimal for germination', 'Slightly dry, consider irrigation')."),
-    confidence: z.number().describe("A confidence score (0-1) for the data quality."),
+  volumetricWaterContent: z
+    .number()
+    .describe(
+      'The actual soil moisture as a percentage of volumetric water content (e.g., 25.5 for 25.5%).'
+    ),
+  summary: z
+    .string()
+    .describe(
+      "A brief summary of the soil moisture conditions (e.g., 'Optimal for germination', 'Slightly dry, consider irrigation')."
+    ),
+  confidence: z.number().describe('A confidence score (0-1) for the data quality.'),
 });
 export type PredictSoilMoistureOutput = z.infer<typeof PredictSoilMoistureOutputSchema>;
 
 /**
  * Get moisture summary based on level
  */
-function getMoistureSummary(level: 'Dry' | 'Optimal' | 'Wet', vwc: number, soilType: string): string {
+function getMoistureSummary(
+  level: 'Dry' | 'Optimal' | 'Wet',
+  vwc: number,
+  soilType: string
+): string {
   const summaries = {
-    'Dry': `Soil is dry (${formatVwcPercent(vwc)} VWC). ${soilType} soil type. Consider irrigation for most crops.`,
-    'Optimal': `Soil moisture is optimal (${formatVwcPercent(vwc)} VWC). ${soilType} soil type. Good conditions for plant growth.`,
-    'Wet': `Soil is saturated (${formatVwcPercent(vwc)} VWC). ${soilType} soil type. Avoid irrigation, watch for waterlogging.`
+    Dry: `Soil is dry (${formatVwcPercent(vwc)} VWC). ${soilType} soil type. Consider irrigation for most crops.`,
+    Optimal: `Soil moisture is optimal (${formatVwcPercent(vwc)} VWC). ${soilType} soil type. Good conditions for plant growth.`,
+    Wet: `Soil is saturated (${formatVwcPercent(vwc)} VWC). ${soilType} soil type. Avoid irrigation, watch for waterlogging.`,
   };
   return summaries[level];
 }
 
-export async function predictSoilMoisture(input: PredictSoilMoistureInput): Promise<PredictSoilMoistureOutput> {
-    try {
-      // Fetch REAL data from Open-Meteo Soil API
-      const data = await getSoilAndWeatherData(input.latitude, input.longitude);
-      
-      const vwc = data.current.soil_moisture_0_to_1cm;
-      const moistureLevel = getMoistureLevel(vwc);
-      const soilType = await describeSoil(input.latitude, input.longitude);
-      
-      return {
-        volumetricWaterContent: vwc,
-        summary: getMoistureSummary(moistureLevel, vwc, soilType),
-        confidence: 0.95 // Real data has high confidence
-      };
-    } catch (error) {
-      console.error('Error fetching real soil moisture data:', error);
-      throw new Error('Failed to fetch real-time soil moisture data. Please try again.');
-    }
+export async function predictSoilMoisture(
+  input: PredictSoilMoistureInput
+): Promise<PredictSoilMoistureOutput> {
+  try {
+    // Fetch REAL data from Open-Meteo Soil API
+    const data = await getSoilAndWeatherData(input.latitude, input.longitude);
+
+    const vwc = data.current.soil_moisture_0_to_1cm;
+    const moistureLevel = getMoistureLevel(vwc);
+    const soilType = await describeSoil(input.latitude, input.longitude);
+
+    return {
+      volumetricWaterContent: vwc,
+      summary: getMoistureSummary(moistureLevel, vwc, soilType),
+      confidence: 0.95, // Real data has high confidence
+    };
+  } catch (error) {
+    console.error('Error fetching real soil moisture data:', error);
+    throw new Error('Failed to fetch real-time soil moisture data. Please try again.');
+  }
 }

@@ -13,18 +13,18 @@ export async function GET(req: Request) {
 
   const supabase = getSupabase();
 
-  let query = supabase
-    .from('analysis_jobs')
-    .select('*', { count: 'exact' });
+  let query = supabase.from('analysis_jobs').select('*', { count: 'exact' });
 
   const status = url.searchParams.get('status');
   if (status && status !== 'all') {
     query = query.eq('status', status);
   }
 
-  const { data: jobs, count, error } = await query
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1);
+  const {
+    data: jobs,
+    count,
+    error,
+  } = await query.order('created_at', { ascending: false }).range(offset, offset + limit - 1);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to fetch analysis jobs' }, { status: 500 });

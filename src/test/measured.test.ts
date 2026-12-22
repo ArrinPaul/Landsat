@@ -4,7 +4,14 @@ import { estimated, isAvailable, measured, unavailable } from '@/lib/data/measur
 describe('Measured', () => {
   it('builds a measured value with defaults', () => {
     const m = measured(21.5, { unit: 'C', source: 'Open-Meteo' });
-    expect(m).toEqual({ value: 21.5, unit: 'C', source: 'Open-Meteo', observedAt: null, quality: 1, status: 'measured' });
+    expect(m).toEqual({
+      value: 21.5,
+      unit: 'C',
+      source: 'Open-Meteo',
+      observedAt: null,
+      quality: 1,
+      status: 'measured',
+    });
     expect(isAvailable(m)).toBe(true);
   });
 
@@ -22,7 +29,15 @@ describe('Measured', () => {
 
   it('represents unavailable data without a value', () => {
     const m = unavailable<number>({ unit: 'mm', source: 'NASA POWER', reason: 'timeout' });
-    expect(m).toEqual({ value: null, unit: 'mm', source: 'NASA POWER', observedAt: null, quality: 0, status: 'unavailable', reason: 'timeout' });
+    expect(m).toEqual({
+      value: null,
+      unit: 'mm',
+      source: 'NASA POWER',
+      observedAt: null,
+      quality: 0,
+      status: 'unavailable',
+      reason: 'timeout',
+    });
     expect(isAvailable(m)).toBe(false);
   });
 });

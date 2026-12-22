@@ -44,7 +44,11 @@ export function estimated<T>(value: T, init: MeasuredInit): Measured<T> {
   return { ...measured(value, { ...init, quality: init.quality ?? 0.5 }), status: 'estimated' };
 }
 
-export function unavailable<T>(init: { unit: string; source: string; reason: string }): Measured<T> {
+export function unavailable<T>(init: {
+  unit: string;
+  source: string;
+  reason: string;
+}): Measured<T> {
   return {
     value: null,
     unit: init.unit,

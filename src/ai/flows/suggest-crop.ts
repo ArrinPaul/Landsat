@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -18,22 +17,40 @@ import { executePromptWithFallback, safeParseAIJson } from '@/ai/ai-utils';
 const SuggestCropInputSchema = z.object({
   latitude: z.number().describe('The latitude of the farm location.'),
   longitude: z.number().describe('The longitude of the farm location.'),
-  climateDescription: z.string().describe("A brief description of the local climate (e.g., 'hot and arid with monsoon season', 'temperate with cold winters')."),
-  currentCrop: z.string().optional().describe('The crop currently or recently grown in the field, if any.'),
+  climateDescription: z
+    .string()
+    .describe(
+      "A brief description of the local climate (e.g., 'hot and arid with monsoon season', 'temperate with cold winters')."
+    ),
+  currentCrop: z
+    .string()
+    .optional()
+    .describe('The crop currently or recently grown in the field, if any.'),
   language: z.string().optional().default('en').describe('The language for the output reasoning.'),
 });
 export type SuggestCropInput = z.infer<typeof SuggestCropInputSchema>;
 
 const SuggestCropOutputSchema = z.object({
-    suggestedCrop: z.string().describe("The single most suitable crop for the given conditions."),
-    suitabilityScore: z.number().min(0).max(100).describe("A percentage score (0-100) indicating how suitable the suggested crop is for the provided conditions. This should be based on how well the crop's needs align with the fetched, real-world data."),
-    reasoning: z.string().describe("A clear, concise explanation for the crop recommendation, detailing how factors like soil, climate, and moisture influenced the decision. You MUST explicitly reference the real-world data returned by your tools."),
-    alternativeCrop: z.string().optional().describe("A secondary, alternative crop suggestion."),
-    fetchedSoilType: z.string().describe("The soil type automatically determined by the AI tools."),
-    fetchedMoistureLevel: z.enum(['Dry', 'Optimal', 'Wet']).describe("The soil moisture level automatically determined by the AI tools."),
+  suggestedCrop: z.string().describe('The single most suitable crop for the given conditions.'),
+  suitabilityScore: z
+    .number()
+    .min(0)
+    .max(100)
+    .describe(
+      "A percentage score (0-100) indicating how suitable the suggested crop is for the provided conditions. This should be based on how well the crop's needs align with the fetched, real-world data."
+    ),
+  reasoning: z
+    .string()
+    .describe(
+      'A clear, concise explanation for the crop recommendation, detailing how factors like soil, climate, and moisture influenced the decision. You MUST explicitly reference the real-world data returned by your tools.'
+    ),
+  alternativeCrop: z.string().optional().describe('A secondary, alternative crop suggestion.'),
+  fetchedSoilType: z.string().describe('The soil type automatically determined by the AI tools.'),
+  fetchedMoistureLevel: z
+    .enum(['Dry', 'Optimal', 'Wet'])
+    .describe('The soil moisture level automatically determined by the AI tools.'),
 });
 export type SuggestCropOutput = z.infer<typeof SuggestCropOutputSchema>;
-
 
 const suggestCropPrompt = ai.definePrompt({
   name: 'suggestCropPrompt',
@@ -68,18 +85,23 @@ const suggestCropPrompt = ai.definePrompt({
 });
 
 export async function suggestCrop(input: SuggestCropInput): Promise<SuggestCropOutput> {
-    const response = await executePromptWithFallback(suggestCropPrompt, input, undefined, 'suggest-crop');
-    const textResponse = response.text;
-    
-    if (!textResponse) {
-      throw new Error("The AI model did not return an output. Please try again.");
-    }
-    
-    try {
-        const parsedJson = safeParseAIJson(textResponse, (data) => SuggestCropOutputSchema.parse(data));
-        return parsedJson;
-    } catch (e) {
-        console.error("Failed to parse JSON response from AI:", textResponse);
-        throw new Error("AI returned invalid JSON format. Please try again.");
-    }
+  const response = await executePromptWithFallback(
+    suggestCropPrompt,
+    input,
+    undefined,
+    'suggest-crop'
+  );
+  const textResponse = response.text;
+
+  if (!textResponse) {
+    throw new Error('The AI model did not return an output. Please try again.');
+  }
+
+  try {
+    const parsedJson = safeParseAIJson(textResponse, (data) => SuggestCropOutputSchema.parse(data));
+    return parsedJson;
+  } catch (e) {
+    console.error('Failed to parse JSON response from AI:', textResponse);
+    throw new Error('AI returned invalid JSON format. Please try again.');
+  }
 }

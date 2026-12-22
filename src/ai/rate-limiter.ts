@@ -19,12 +19,12 @@ export function isRateLimited(userId: string, options?: RateLimitOptions): boole
   const userRequests = requestCounts.get(key) || [];
 
   // Filter out requests that are outside the time window
-  const recentRequests = userRequests.filter(
-    (timestamp: number) => now - timestamp < windowMs
-  );
+  const recentRequests = userRequests.filter((timestamp: number) => now - timestamp < windowMs);
 
   if (recentRequests.length >= maxRequests) {
-    console.warn(`[RATE LIMIT] User ${userId} (${ip}) has been rate-limited on endpoint ${endpoint}.`);
+    console.warn(
+      `[RATE LIMIT] User ${userId} (${ip}) has been rate-limited on endpoint ${endpoint}.`
+    );
     return true;
   }
 

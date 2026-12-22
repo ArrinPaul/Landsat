@@ -8,8 +8,8 @@
  * - SuggestCoordinatesOutput - The return type for the suggestCoordinates function.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
 import { executePromptWithFallback, safeParseAIJson } from '@/ai/ai-utils';
 
 const SuggestCoordinatesInputSchema = z.object({
@@ -24,15 +24,13 @@ const SuggestCoordinatesOutputSchema = z.object({
   longitude: z.number().describe('The suggested longitude for the location.'),
   confidence: z
     .number()
-    .describe(
-      'A confidence score (0-1) indicating the accuracy of the suggested coordinates.'
-    ),
+    .describe('A confidence score (0-1) indicating the accuracy of the suggested coordinates.'),
 });
 export type SuggestCoordinatesOutput = z.infer<typeof SuggestCoordinatesOutputSchema>;
 
 const suggestCoordinatesPrompt = ai.definePrompt({
   name: 'suggestCoordinatesPrompt',
-  input: {schema: SuggestCoordinatesInputSchema},
+  input: { schema: SuggestCoordinatesInputSchema },
   prompt: `You are a geography expert. Given a location description, suggest relevant latitude and longitude coordinates.
 
 Location Description: {{{locationDescription}}}
@@ -53,19 +51,28 @@ The confidence score should be between 0 and 1, indicating the accuracy of the s
 `,
 });
 
-export async function suggestCoordinates(input: SuggestCoordinatesInput): Promise<SuggestCoordinatesOutput> {
-    const response = await executePromptWithFallback(suggestCoordinatesPrompt, input, undefined, 'coordinates');
-    const textResponse = response.text;
+export async function suggestCoordinates(
+  input: SuggestCoordinatesInput
+): Promise<SuggestCoordinatesOutput> {
+  const response = await executePromptWithFallback(
+    suggestCoordinatesPrompt,
+    input,
+    undefined,
+    'coordinates'
+  );
+  const textResponse = response.text;
 
-    if (!textResponse) {
-      throw new Error('AI failed to suggest coordinates.');
-    }
+  if (!textResponse) {
+    throw new Error('AI failed to suggest coordinates.');
+  }
 
-    try {
-      const parsedJson = safeParseAIJson(textResponse, (data) => SuggestCoordinatesOutputSchema.parse(data));
-      return parsedJson;
-    } catch (e) {
-      console.error("Failed to parse JSON response from AI:", textResponse);
-      throw new Error("AI returned invalid JSON format. Please try again.");
-    }
+  try {
+    const parsedJson = safeParseAIJson(textResponse, (data) =>
+      SuggestCoordinatesOutputSchema.parse(data)
+    );
+    return parsedJson;
+  } catch (e) {
+    console.error('Failed to parse JSON response from AI:', textResponse);
+    throw new Error('AI returned invalid JSON format. Please try again.');
+  }
 }

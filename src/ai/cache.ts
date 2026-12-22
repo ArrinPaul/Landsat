@@ -1,4 +1,3 @@
-
 // Simple logging function (genkit verbose export was removed)
 const verbose = (message: string) => {
   if (process.env.NODE_ENV === 'development') {
@@ -11,10 +10,10 @@ interface CacheEntry<T> {
   timestamp: number;
 }
 
-export type CacheResult<T> = 
-    | { state: 'hit', data: T, age: number }
-    | { state: 'stale', data: T, age: number }
-    | { state: 'miss' };
+export type CacheResult<T> =
+  | { state: 'hit'; data: T; age: number }
+  | { state: 'stale'; data: T; age: number }
+  | { state: 'miss' };
 
 const cache = new Map<string, CacheEntry<unknown>>();
 const CACHE_TTL = 1000 * 60 * 5; // 5 minutes
@@ -36,7 +35,7 @@ export function getCache<T>(key: string): CacheResult<T> {
   return { state: 'hit', data: entry.data as T, age };
 }
 
-export function setCache<T>(key:string, data: T) {
+export function setCache<T>(key: string, data: T) {
   verbose(`[CACHE SET] for key: ${key}`);
   const entry: CacheEntry<T> = {
     data,

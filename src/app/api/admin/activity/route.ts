@@ -22,9 +22,11 @@ export async function GET(req: Request) {
     query = query.eq('event_type', type);
   }
 
-  const { data: events, count, error } = await query
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1);
+  const {
+    data: events,
+    count,
+    error,
+  } = await query.order('created_at', { ascending: false }).range(offset, offset + limit - 1);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to fetch activity logs' }, { status: 500 });

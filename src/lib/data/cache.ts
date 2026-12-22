@@ -8,7 +8,12 @@ export interface DataCacheStore {
 }
 
 /** Rounds to 2 decimals (about 1 km) so nearby requests share an entry. */
-export function cacheKey(source: string, latitude: number, longitude: number, ...parts: Array<string | number>): string {
+export function cacheKey(
+  source: string,
+  latitude: number,
+  longitude: number,
+  ...parts: Array<string | number>
+): string {
   const base = `${source}:${latitude.toFixed(2)}:${longitude.toFixed(2)}`;
   return parts.length > 0 ? `${base}:${parts.join(':')}` : base;
 }
@@ -43,7 +48,7 @@ export async function withCache<T>(
   key: string,
   ttlSeconds: number,
   loader: () => Promise<T>,
-  store: DataCacheStore = createSupabaseStore(),
+  store: DataCacheStore = createSupabaseStore()
 ): Promise<T> {
   try {
     const hit = await store.get(key);

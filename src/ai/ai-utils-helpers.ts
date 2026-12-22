@@ -33,7 +33,11 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function calculateDelay(baseDelay: number, attempt: number, useExponentialBackoff: boolean): number {
+export function calculateDelay(
+  baseDelay: number,
+  attempt: number,
+  useExponentialBackoff: boolean
+): number {
   if (useExponentialBackoff) {
     const jitter = Math.random() * 500;
     return Math.min(baseDelay * Math.pow(2, attempt) + jitter, 60000);

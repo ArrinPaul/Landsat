@@ -1,22 +1,29 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { Loader2, ServerCog, ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useEffect, useState } from 'react';
+import { Loader2, ServerCog, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from '@/components/ui/select';
 
 type AnalysisJob = {
   id: string;
-  status: "pending" | "completed" | "error";
+  status: 'pending' | 'completed' | 'error';
   input: any;
   data: any;
   error: string | null;
@@ -27,7 +34,7 @@ type AnalysisJob = {
 
 export default function AdminAnalysesPage() {
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -38,7 +45,7 @@ export default function AdminAnalysesPage() {
     setLoading(true);
 
     const params = new URLSearchParams({ page: String(page) });
-    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (statusFilter !== 'all') params.set('status', statusFilter);
 
     fetch(`/api/admin/analyses?${params.toString()}`, { signal: controller.signal })
       .then((res) => res.json())
@@ -55,23 +62,23 @@ export default function AdminAnalysesPage() {
 
   const handleExportCSV = () => {
     if (jobs.length === 0) return;
-    
+
     // Simple CSV generator
-    const headers = ["ID", "Status", "Created At", "Completed At", "Error"];
-    const rows = jobs.map(job => [
+    const headers = ['ID', 'Status', 'Created At', 'Completed At', 'Error'];
+    const rows = jobs.map((job) => [
       job.id,
       job.status,
       new Date(job.created_at).toISOString(),
-      job.completed_at ? new Date(job.completed_at).toISOString() : "",
-      job.error ? `"${job.error.replace(/"/g, '""')}"` : ""
+      job.completed_at ? new Date(job.completed_at).toISOString() : '',
+      job.error ? `"${job.error.replace(/"/g, '""')}"` : '',
     ]);
-    
-    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `analysis_jobs_${new Date().toISOString().split('T')[0]}.csv`);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `analysis_jobs_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -135,9 +142,13 @@ export default function AdminAnalysesPage() {
                 <TableBody>
                   {jobs.map((job) => {
                     const created = new Date(job.created_at);
-                    const finished = job.completed_at ? new Date(job.completed_at) : (job.failed_at ? new Date(job.failed_at) : null);
+                    const finished = job.completed_at
+                      ? new Date(job.completed_at)
+                      : job.failed_at
+                        ? new Date(job.failed_at)
+                        : null;
                     const durationMs = finished ? finished.getTime() - created.getTime() : null;
-                    const durationStr = durationMs ? `${(durationMs / 1000).toFixed(1)}s` : "-";
+                    const durationStr = durationMs ? `${(durationMs / 1000).toFixed(1)}s` : '-';
 
                     return (
                       <TableRow key={job.id}>
@@ -145,7 +156,15 @@ export default function AdminAnalysesPage() {
                           {job.id.split('-').slice(0, 2).join('-')}...
                         </TableCell>
                         <TableCell>
-                          <Badge variant={job.status === "completed" ? "default" : job.status === "error" ? "destructive" : "secondary"}>
+                          <Badge
+                            variant={
+                              job.status === 'completed'
+                                ? 'default'
+                                : job.status === 'error'
+                                  ? 'destructive'
+                                  : 'secondary'
+                            }
+                          >
                             {job.status}
                           </Badge>
                         </TableCell>

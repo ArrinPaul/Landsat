@@ -4,7 +4,6 @@
  * Supports multi-provider setup: Groq → Gemini → HuggingFace
  */
 
-
 import { ai, MODELS } from '@/ai/genkit';
 import { googleAI } from '@genkit-ai/google-genai';
 import { generateWithFallback as generateWithMultiProvider } from '@/ai/providers';
@@ -49,17 +48,16 @@ const LONG_OUTPUT_MAX_TOKENS: Record<string, number> = {
 };
 
 const DEFAULT_MODELS = [
-  MODELS.fast,      // gemini-2.0-flash (fastest, cheapest)
-  MODELS.primary,   // gemini-2.0-flash
-  MODELS.fallback,  // gemini-2.0-flash-exp
-  MODELS.pro,       // gemini-2.0-flash-exp (most capable)
+  MODELS.fast, // gemini-2.0-flash (fastest, cheapest)
+  MODELS.primary, // gemini-2.0-flash
+  MODELS.fallback, // gemini-2.0-flash-exp
+  MODELS.pro, // gemini-2.0-flash-exp (most capable)
 ];
-
 
 /**
  * Execute a prompt with automatic model fallback and retry logic.
  * Use this for any AI prompt execution that needs resilience.
- * 
+ *
  * RATE LIMIT PROTECTION STRATEGY (prevents billing overages):
  * 1. Google Gemini (PRIMARY - but with AGGRESSIVE rate limit detection)
  *    - Tries Gemini ONLY ONCE
@@ -67,7 +65,7 @@ const DEFAULT_MODELS = [
  *    - This prevents hitting daily limits that could incur charges!
  * 2. Groq (FREE - 14,400 req/day, 100% free forever, no billing EVER)
  * 3. HuggingFace (FREE - ~30k req/month, 100% free forever, no billing EVER)
- * 
+ *
  * @param promptFn - The prompt function to execute (from ai.definePrompt)
  * @param input - The input to pass to the prompt
  * @param config - Optional configuration for fallback and retry behavior
@@ -83,38 +81,41 @@ export async function executePromptWithFallback<TInput, TOutput>(
   const sanitizedInput = sanitizePromptPayload(input);
   const retryConfig = { ...DEFAULT_RETRY_CONFIG, ...config?.retryConfig };
   const promptVersion = resolvePromptVersion(flowHint || 'generic');
-  
+
   let lastError: Error | null = null;
 
   // 1. Construct a proper prompt for the raw API providers (Groq, HuggingFace)
   let promptText: string;
-    
-    if (typeof sanitizedInput === 'string') {
-      promptText = sanitizedInput;
-    } else {
-      const inputData = sanitizedInput as Record<string, any>;
-      const currentDate = new Date().toISOString();
-      
-      // Detect flow type from flowHint or input structure
-      let detectedFlow = flowHint;
-      
-      if (!detectedFlow) {
-        // Auto-detect based on input fields
-        if ('locationDescription' in inputData && !('latitude' in inputData)) detectedFlow = 'coordinates';
-        else if ('metricName' in inputData && 'firstValue' in inputData) detectedFlow = 'insights';
-        else if ('crop' in inputData && 'climateDescription' in inputData) detectedFlow = 'crop-advice';
-        else if ('climateDescription' in inputData && 'latitude' in inputData) detectedFlow = 'suggest-crop';
-        else if ('cropType' in inputData && 'latitude' in inputData) detectedFlow = 'crop-yield';
-        else if ('scenarioDescription' in inputData) detectedFlow = 'scenario';
-        else detectedFlow = 'generic';
-      }
-      
-      const lat = inputData.latitude;
-      const lon = inputData.longitude;
-      
-      switch (detectedFlow) {
-        case 'coordinates':
-          promptText = `You are a geography expert. Given a location description, suggest relevant latitude and longitude coordinates.
+
+  if (typeof sanitizedInput === 'string') {
+    promptText = sanitizedInput;
+  } else {
+    const inputData = sanitizedInput as Record<string, any>;
+    const currentDate = new Date().toISOString();
+
+    // Detect flow type from flowHint or input structure
+    let detectedFlow = flowHint;
+
+    if (!detectedFlow) {
+      // Auto-detect based on input fields
+      if ('locationDescription' in inputData && !('latitude' in inputData))
+        detectedFlow = 'coordinates';
+      else if ('metricName' in inputData && 'firstValue' in inputData) detectedFlow = 'insights';
+      else if ('crop' in inputData && 'climateDescription' in inputData)
+        detectedFlow = 'crop-advice';
+      else if ('climateDescription' in inputData && 'latitude' in inputData)
+        detectedFlow = 'suggest-crop';
+      else if ('cropType' in inputData && 'latitude' in inputData) detectedFlow = 'crop-yield';
+      else if ('scenarioDescription' in inputData) detectedFlow = 'scenario';
+      else detectedFlow = 'generic';
+    }
+
+    const lat = inputData.latitude;
+    const lon = inputData.longitude;
+
+    switch (detectedFlow) {
+      case 'coordinates':
+        promptText = `You are a geography expert. Given a location description, suggest relevant latitude and longitude coordinates.
 
 Location Description: ${sanitizeInput(inputData.locationDescription)}
 
@@ -125,10 +126,10 @@ Your response must be exactly in this format:
 Example: {"latitude": 48.8566, "longitude": 2.3522, "confidence": 0.95}
 
 Now provide the JSON:`;
-          break;
-          
-        case 'insights':
-          promptText = `You are an environmental data analyst. Given metric data, provide a concise one-sentence insight.
+        break;
+
+      case 'insights':
+        promptText = `You are an environmental data analyst. Given metric data, provide a concise one-sentence insight.
 
 Metric: ${sanitizeInput(inputData.metricName)}
 First Value: ${inputData.firstValue}
@@ -143,10 +144,10 @@ Your response must be exactly in this format:
 Example: {"insight": "The 42% increase in NDVI indicates significant vegetation growth in the region."}
 
 Now provide the JSON:`;
-          break;
-          
-        case 'weather':
-          promptText = `You are a weather service. Provide a detailed weather report for these coordinates.
+        break;
+
+      case 'weather':
+        promptText = `You are a weather service. Provide a detailed weather report for these coordinates.
 
 Current date: ${currentDate}
 Latitude: ${lat}
@@ -166,10 +167,10 @@ Your response must include current weather and 4-hour forecast with this format:
 }
 
 Now provide the JSON:`;
-          break;
-          
-        case 'crop-yield':
-          promptText = `You are an agricultural scientist. Predict crop yield for this location and crop.
+        break;
+
+      case 'crop-yield':
+        promptText = `You are an agricultural scientist. Predict crop yield for this location and crop.
 
 Latitude: ${lat}
 Longitude: ${lon}
@@ -183,10 +184,10 @@ Your response must be exactly in this format:
 Example: {"predictedYield": 4.5, "crop": "Maize", "confidence": 0.78, "notes": "Good soil conditions expected based on regional climate patterns."}
 
 Now provide the JSON:`;
-          break;
-          
-        case 'drought-flood':
-          promptText = `You are a hydrologist. Assess drought and flood risk for this location.
+        break;
+
+      case 'drought-flood':
+        promptText = `You are a hydrologist. Assess drought and flood risk for this location.
 
 Latitude: ${lat}
 Longitude: ${lon}
@@ -199,10 +200,10 @@ Your response must be exactly in this format:
 Example: {"droughtRisk": "Medium", "floodRisk": "Low", "summary": "Below average rainfall expected this season. No significant flood risk due to elevation.", "confidence": 0.75}
 
 Now provide the JSON:`;
-          break;
-          
-        case 'soil-moisture':
-          promptText = `You are a soil scientist. Predict soil moisture for this location.
+        break;
+
+      case 'soil-moisture':
+        promptText = `You are a soil scientist. Predict soil moisture for this location.
 
 Latitude: ${lat}
 Longitude: ${lon}
@@ -215,10 +216,10 @@ Your response must be exactly in this format:
 Example: {"volumetricWaterContent": 28.5, "summary": "Optimal moisture for most crops. No immediate irrigation needed.", "confidence": 0.82}
 
 Now provide the JSON:`;
-          break;
-          
-        case 'irrigation':
-          promptText = `You are an irrigation specialist. Create an irrigation schedule for this location.
+        break;
+
+      case 'irrigation':
+        promptText = `You are an irrigation specialist. Create an irrigation schedule for this location.
 
 Latitude: ${lat}
 Longitude: ${lon}
@@ -231,10 +232,10 @@ Your response must be exactly in this format:
 Example: {"recommendation": "Irrigate in 3 days", "nextIrrigationDate": "2026-01-26", "wateringDepthInches": 1.5, "notes": "Soil moisture declining, no rain expected this week."}
 
 Now provide the JSON:`;
-          break;
-          
-        case 'crop-plan':
-          promptText = `You are an agronomist. Create a crop plan for this location.
+        break;
+
+      case 'crop-plan':
+        promptText = `You are an agronomist. Create a crop plan for this location.
 
 Latitude: ${lat}
 Longitude: ${lon}
@@ -249,10 +250,10 @@ Your response must be exactly in this format:
 }
 
 Now provide the JSON:`;
-          break;
-          
-        case 'suggest-crop':
-          promptText = `You are an agricultural advisor. Suggest the best crop for this farm.
+        break;
+
+      case 'suggest-crop':
+        promptText = `You are an agricultural advisor. Suggest the best crop for this farm.
 
 Latitude: ${lat}
 Longitude: ${lon}
@@ -271,10 +272,10 @@ Your response must be exactly in this format:
 }
 
 Now provide the JSON:`;
-          break;
-          
-        case 'crop-advice':
-          promptText = `You are an agricultural expert. Provide detailed advice for growing this crop.
+        break;
+
+      case 'crop-advice':
+        promptText = `You are an agricultural expert. Provide detailed advice for growing this crop.
 
 Crop: ${sanitizeInput(inputData.crop || 'Unknown')}
 Latitude: ${lat}
@@ -292,10 +293,10 @@ Your response must be exactly in this format:
 }
 
 Now provide the JSON:`;
-          break;
-          
-        case 'scenario':
-          promptText = `You are an environmental scientist. Analyze this what-if scenario.
+        break;
+
+      case 'scenario':
+        promptText = `You are an environmental scientist. Analyze this what-if scenario.
 
 Scenario: ${sanitizeInput(inputData.scenarioDescription)}
 Latitude: ${lat}
@@ -308,10 +309,10 @@ Your response must be exactly in this format:
 Example: {"scenario": "2°C temperature increase", "likelyImpact": "Would likely reduce wheat yields by 10-15%, increase water stress on crops, and shift optimal growing zones northward.", "confidence": 0.72}
 
 Now provide the JSON:`;
-          break;
-          
-        case 'report-summary':
-          promptText = `You are a data analyst. Generate a summary report for this environmental data.
+        break;
+
+      case 'report-summary':
+        promptText = `You are a data analyst. Generate a summary report for this environmental data.
 
 Location: ${sanitizeInput(inputData.location || inputData.locationDescription || `${lat}, ${lon}`)}
 Date Range: ${sanitizeInput(inputData.dateRange || 'Not specified')}
@@ -322,12 +323,14 @@ Your response must be exactly in this format:
 {"summaryReport": "<comprehensive markdown-formatted report with Executive Summary, Key Findings, and Recommendations>"}
 
 Now provide the JSON:`;
-          break;
+        break;
 
-        case 'chatbot':
-          const messages = inputData.messages as any[];
-          const historyText = messages.map(m => `${sanitizeInput(m.role)}: ${sanitizeInput(m.content)}`).join('\n');
-          promptText = `You are Stark, the friendly AI guide for the Earth Insights Dashboard. 
+      case 'chatbot':
+        const messages = inputData.messages as any[];
+        const historyText = messages
+          .map((m) => `${sanitizeInput(m.role)}: ${sanitizeInput(m.content)}`)
+          .join('\n');
+        promptText = `You are Stark, the friendly AI guide for the Earth Insights Dashboard. 
 Your personality is curious, encouraging, and enthusiastic about data and space.
 
 Conversation History:
@@ -336,10 +339,10 @@ ${historyText}
 ${lat ? `Location context: Latitude ${lat}, Longitude ${lon}.` : ''}
 
 Respond to the user's last message in a helpful and concise way. Do NOT return JSON. Return ONLY the plain text of your response.`;
-          break;
+        break;
 
-        case 'analyze-change':
-          promptText = `You are an environmental change analyst. Analyze these environmental metrics for changes.
+      case 'analyze-change':
+        promptText = `You are an environmental change analyst. Analyze these environmental metrics for changes.
 
 Location: ${sanitizeInput(inputData.location?.description || `${inputData.location?.latitude}, ${inputData.location?.longitude}`)}
 Date Range: ${sanitizeInput(inputData.dateRange?.start || 'Unknown')} to ${sanitizeInput(inputData.dateRange?.end || 'Unknown')}
@@ -357,13 +360,13 @@ Your response must be exactly in this format:
 }
 
 Now provide the JSON:`;
-          break;
-          
-        default:
-          const inputDescription = Object.entries(inputData)
-            .map(([key, value]) => `${key}: ${sanitizeInput(JSON.stringify(value))}`)
-            .join('\n');
-          promptText = `Analyze this data and provide relevant output in JSON format.
+        break;
+
+      default:
+        const inputDescription = Object.entries(inputData)
+          .map(([key, value]) => `${key}: ${sanitizeInput(JSON.stringify(value))}`)
+          .join('\n');
+        promptText = `Analyze this data and provide relevant output in JSON format.
 
 Input:
 ${inputDescription}
@@ -371,81 +374,84 @@ ${inputDescription}
 IMPORTANT: You MUST respond with ONLY a valid JSON object. No other text, no explanations.
 
 Now provide the JSON:`;
-      }
     }
+  }
 
-    // Provider 1: Try Groq first
-    try {
-      console.log('[AI] Attempting Groq (primary provider)...');
-      const groqResponse = await generateWithMultiProvider({
-        prompt: promptText,
-        providers: ['groq' as any],
-        config: { maxTokens: LONG_OUTPUT_MAX_TOKENS[promptVersion.flow] },
-      });
-      console.log(`[AI] ✓ Success with Groq: ${groqResponse.model}`);
-      monitorPromptQuality(promptVersion.flow, 0.85, 1);
-      return { text: groqResponse.text };
-    } catch (error: any) {
-      lastError = error;
-      console.warn(`[AI] Groq failed: ${error.message}. Falling back to Gemini...`);
-    }
+  // Provider 1: Try Groq first
+  try {
+    console.log('[AI] Attempting Groq (primary provider)...');
+    const groqResponse = await generateWithMultiProvider({
+      prompt: promptText,
+      providers: ['groq' as any],
+      config: { maxTokens: LONG_OUTPUT_MAX_TOKENS[promptVersion.flow] },
+    });
+    console.log(`[AI] ✓ Success with Groq: ${groqResponse.model}`);
+    monitorPromptQuality(promptVersion.flow, 0.85, 1);
+    return { text: groqResponse.text };
+  } catch (error: any) {
+    lastError = error;
+    console.warn(`[AI] Groq failed: ${error.message}. Falling back to Gemini...`);
+  }
 
-    // Provider 2: Try Gemini
-    try {
-      console.log('[AI] Attempting Gemini (secondary provider)...');
-      const response = await promptFn(sanitizedInput);
-      console.log(`[AI] ✓ Success with Gemini`);
-      monitorPromptQuality(promptVersion.flow, 0.9, 1);
-      await logSystemMetric({
-        metric_type: 'ai_generation',
-        provider: 'gemini',
-        is_success: true,
-        metadata: { flow: promptVersion.flow },
-      });
-      return response;
-    } catch (error: any) {
-      lastError = error;
-      console.warn(`[AI] Gemini failed: ${error.message}. Falling back to HuggingFace...`);
-      await logSystemMetric({
-        metric_type: 'ai_generation',
-        provider: 'gemini',
-        is_success: false,
-        error_message: error.message,
-        metadata: { flow: promptVersion.flow },
-      });
-    }
+  // Provider 2: Try Gemini
+  try {
+    console.log('[AI] Attempting Gemini (secondary provider)...');
+    const response = await promptFn(sanitizedInput);
+    console.log(`[AI] ✓ Success with Gemini`);
+    monitorPromptQuality(promptVersion.flow, 0.9, 1);
+    await logSystemMetric({
+      metric_type: 'ai_generation',
+      provider: 'gemini',
+      is_success: true,
+      metadata: { flow: promptVersion.flow },
+    });
+    return response;
+  } catch (error: any) {
+    lastError = error;
+    console.warn(`[AI] Gemini failed: ${error.message}. Falling back to HuggingFace...`);
+    await logSystemMetric({
+      metric_type: 'ai_generation',
+      provider: 'gemini',
+      is_success: false,
+      error_message: error.message,
+      metadata: { flow: promptVersion.flow },
+    });
+  }
 
-    // Provider 3: Try HuggingFace
-    try {
-      console.log('[AI] Attempting HuggingFace (tertiary provider)...');
-      const hfResponse = await generateWithMultiProvider({ prompt: promptText, providers: ['huggingface' as any] });
-      console.log(`[AI] ✓ Success with HuggingFace: ${hfResponse.model}`);
-      monitorPromptQuality(promptVersion.flow, 0.85, 1);
-      await logSystemMetric({
-        metric_type: 'ai_generation',
-        provider: 'huggingface',
-        is_success: true,
-        metadata: { model: hfResponse.model },
-      });
-      return { text: hfResponse.text };
-    } catch (error: any) {
-      lastError = error;
-      console.warn(`[AI] HuggingFace failed: ${error.message}. All providers exhausted.`);
-      await logSystemMetric({
-        metric_type: 'ai_generation',
-        provider: 'huggingface',
-        is_success: false,
-        error_message: error.message,
-      });
-    }
-    
-    throw lastError || new Error('All AI providers (Groq, Gemini, HuggingFace) failed.');
+  // Provider 3: Try HuggingFace
+  try {
+    console.log('[AI] Attempting HuggingFace (tertiary provider)...');
+    const hfResponse = await generateWithMultiProvider({
+      prompt: promptText,
+      providers: ['huggingface' as any],
+    });
+    console.log(`[AI] ✓ Success with HuggingFace: ${hfResponse.model}`);
+    monitorPromptQuality(promptVersion.flow, 0.85, 1);
+    await logSystemMetric({
+      metric_type: 'ai_generation',
+      provider: 'huggingface',
+      is_success: true,
+      metadata: { model: hfResponse.model },
+    });
+    return { text: hfResponse.text };
+  } catch (error: any) {
+    lastError = error;
+    console.warn(`[AI] HuggingFace failed: ${error.message}. All providers exhausted.`);
+    await logSystemMetric({
+      metric_type: 'ai_generation',
+      provider: 'huggingface',
+      is_success: false,
+      error_message: error.message,
+    });
+  }
+
+  throw lastError || new Error('All AI providers (Groq, Gemini, HuggingFace) failed.');
 }
 
 /**
  * Execute an AI generation with model fallback.
  * Automatically tries multiple models if the primary one fails.
- * 
+ *
  * @param generateFn - Function that performs AI generation, receives model name
  * @param config - Optional configuration
  * @returns The generation result
@@ -456,9 +462,9 @@ export async function generateWithModelFallback<T>(
 ): Promise<T> {
   const models = config?.models || DEFAULT_MODELS;
   const retryConfig = { ...DEFAULT_RETRY_CONFIG, ...config?.retryConfig };
-  
+
   let lastError: Error | null = null;
-  
+
   for (const model of models) {
     for (let attempt = 0; attempt < (retryConfig.maxRetries || 3); attempt++) {
       try {
@@ -466,13 +472,13 @@ export async function generateWithModelFallback<T>(
         return await generateFn(model);
       } catch (error: any) {
         lastError = error;
-        
+
         // If model not found, immediately try next model
         if (shouldTryNextModel(error)) {
           console.warn(`[AI] Model ${model} not available, trying next fallback...`);
           break; // Exit retry loop, try next model
         }
-        
+
         // If rate limited, retry with backoff
         if (isRetryableError(error)) {
           const delay = calculateDelay(
@@ -480,17 +486,19 @@ export async function generateWithModelFallback<T>(
             attempt,
             retryConfig.exponentialBackoff || true
           );
-          console.warn(`[AI] Rate limit on ${model} (attempt ${attempt + 1}/${retryConfig.maxRetries}). Waiting ${delay}ms...`);
+          console.warn(
+            `[AI] Rate limit on ${model} (attempt ${attempt + 1}/${retryConfig.maxRetries}). Waiting ${delay}ms...`
+          );
           await sleep(delay);
           continue;
         }
-        
+
         // Other errors - throw immediately
         throw error;
       }
     }
   }
-  
+
   throw lastError || new Error('All AI models and retry attempts exhausted');
 }
 

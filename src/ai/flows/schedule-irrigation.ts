@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -13,7 +12,13 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { executePromptWithFallback, safeParseAIJson } from '@/ai/ai-utils';
 import { getForecast } from '@/lib/data/open-meteo-forecast';
-import { getSoilAndWeatherData, getMoistureLevel, formatVwcPercent, MOISTURE_DRY_BELOW, MOISTURE_WET_ABOVE } from '@/services/open-meteo';
+import {
+  getSoilAndWeatherData,
+  getMoistureLevel,
+  formatVwcPercent,
+  MOISTURE_DRY_BELOW,
+  MOISTURE_WET_ABOVE,
+} from '@/services/open-meteo';
 import { describeSoil } from '@/lib/data/soilgrids';
 
 // Fetch real weather forecast
@@ -31,19 +36,30 @@ const ScheduleIrrigationInputSchema = z.object({
   longitude: z.number().describe('The longitude of the location.'),
   realSoilData: z.string().optional().describe('Real soil moisture data from Open-Meteo.'),
   realForecast: z.string().optional().describe('Real 7-day weather forecast from Open-Meteo.'),
-  currentDate: z.string().optional().describe('ISO timestamp of the request, supplied server-side.'),
+  currentDate: z
+    .string()
+    .optional()
+    .describe('ISO timestamp of the request, supplied server-side.'),
 });
 export type ScheduleIrrigationInput = z.infer<typeof ScheduleIrrigationInputSchema>;
 
-
 const ScheduleIrrigationOutputSchema = z.object({
-    recommendation: z.string().describe("A concise, actionable irrigation recommendation (e.g., 'Irrigate now', 'Delay irrigation')."),
-    nextIrrigationDate: z.string().describe("The suggested date for the next irrigation event in YYYY-MM-DD format."),
-    wateringDepthInches: z.number().describe("The recommended depth of watering in inches."),
-    notes: z.string().describe("Additional context or reasoning for the recommendation, considering recent weather and soil moisture data."),
+  recommendation: z
+    .string()
+    .describe(
+      "A concise, actionable irrigation recommendation (e.g., 'Irrigate now', 'Delay irrigation')."
+    ),
+  nextIrrigationDate: z
+    .string()
+    .describe('The suggested date for the next irrigation event in YYYY-MM-DD format.'),
+  wateringDepthInches: z.number().describe('The recommended depth of watering in inches.'),
+  notes: z
+    .string()
+    .describe(
+      'Additional context or reasoning for the recommendation, considering recent weather and soil moisture data.'
+    ),
 });
 export type ScheduleIrrigationOutput = z.infer<typeof ScheduleIrrigationOutputSchema>;
-
 
 const scheduleIrrigationPrompt = ai.definePrompt({
   name: 'scheduleIrrigationPrompt',
@@ -75,44 +91,53 @@ const scheduleIrrigationPrompt = ai.definePrompt({
   `,
 });
 
-export async function scheduleIrrigation(input: ScheduleIrrigationInput): Promise<ScheduleIrrigationOutput> {
-    try {
-      // Fetch REAL data
-      const [soilData, forecastData, soilType] = await Promise.all([
-        getSoilAndWeatherData(input.latitude, input.longitude),
-        fetchWeatherForecast(input.latitude, input.longitude),
-        describeSoil(input.latitude, input.longitude)
-      ]);
-      
-      const moistureLevel = getMoistureLevel(soilData.current.soil_moisture_0_to_1cm);
-    
+export async function scheduleIrrigation(
+  input: ScheduleIrrigationInput
+): Promise<ScheduleIrrigationOutput> {
+  try {
+    // Fetch REAL data
+    const [soilData, forecastData, soilType] = await Promise.all([
+      getSoilAndWeatherData(input.latitude, input.longitude),
+      fetchWeatherForecast(input.latitude, input.longitude),
+      describeSoil(input.latitude, input.longitude),
+    ]);
+
+    const moistureLevel = getMoistureLevel(soilData.current.soil_moisture_0_to_1cm);
+
     // Format forecast data
     const forecastSummary = forecastData.daily.time.map((date: string, i: number) => ({
       date,
       precipitation: forecastData.daily.precipitation_sum[i] || 0,
       maxTemp: forecastData.daily.temperature_2m_max[i] || 0,
-      evapotranspiration: forecastData.daily.evapotranspiration?.[i] || 0
+      evapotranspiration: forecastData.daily.evapotranspiration?.[i] || 0,
     }));
-    
+
     const promptInput = {
       ...input,
       currentDate: new Date().toISOString(),
       realSoilData: `Soil Moisture: ${formatVwcPercent(soilData.current.soil_moisture_0_to_1cm)} VWC (${moistureLevel}), Soil Type: ${soilType}`,
-      realForecast: JSON.stringify(forecastSummary, null, 2)
+      realForecast: JSON.stringify(forecastSummary, null, 2),
     };
-    
-    const response = await executePromptWithFallback(scheduleIrrigationPrompt, promptInput, undefined, 'irrigation');
+
+    const response = await executePromptWithFallback(
+      scheduleIrrigationPrompt,
+      promptInput,
+      undefined,
+      'irrigation'
+    );
     const textResponse = response.text;
     if (!textResponse) {
       throw new Error('AI failed to generate an irrigation schedule.');
     }
-    
+
     try {
-        const parsedJson = safeParseAIJson(textResponse, (data) => ScheduleIrrigationOutputSchema.parse(data));
-        return parsedJson;
+      const parsedJson = safeParseAIJson(textResponse, (data) =>
+        ScheduleIrrigationOutputSchema.parse(data)
+      );
+      return parsedJson;
     } catch (e) {
-        console.error("Failed to parse JSON response from AI:", textResponse);
-        throw new Error("AI returned invalid JSON format. Please try again.");
+      console.error('Failed to parse JSON response from AI:', textResponse);
+      throw new Error('AI returned invalid JSON format. Please try again.');
     }
   } catch (error) {
     throw error instanceof Error ? error : new Error(String(error));

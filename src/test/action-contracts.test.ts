@@ -26,7 +26,12 @@ describe('action contract schemas', () => {
 
   it('parses compute metrics input', () => {
     expect(
-      ComputeMetricsInputActionSchema.parse({ latitude: 11, longitude: 72, startDate: '2026-01-01', endDate: '2026-02-01' })
+      ComputeMetricsInputActionSchema.parse({
+        latitude: 11,
+        longitude: 72,
+        startDate: '2026-01-01',
+        endDate: '2026-02-01',
+      })
     ).toBeTruthy();
   });
 
@@ -40,7 +45,11 @@ describe('action contract schemas', () => {
 
   it('parses report generation input', () => {
     expect(
-      GenerateReportActionSchema.parse({ metricsData: 'x', location: 'loc', dateRange: '2026-01-01 to 2026-01-30' })
+      GenerateReportActionSchema.parse({
+        metricsData: 'x',
+        location: 'loc',
+        dateRange: '2026-01-01 to 2026-01-30',
+      })
     ).toBeTruthy();
   });
 
@@ -73,7 +82,11 @@ describe('action contract schemas', () => {
 
   it('parses scenario and text schemas', () => {
     expect(
-      ScenarioAnalysisActionSchema.parse({ latitude: 4, longitude: 5, scenarioDescription: 'warming by 2C' })
+      ScenarioAnalysisActionSchema.parse({
+        latitude: 4,
+        longitude: 5,
+        scenarioDescription: 'warming by 2C',
+      })
     ).toBeTruthy();
     expect(TextToSpeechActionSchema.parse({ text: 'hello' })).toBeTruthy();
   });

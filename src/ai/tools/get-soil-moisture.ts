@@ -1,6 +1,4 @@
-
 'use server';
-
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
@@ -19,13 +17,14 @@ const verbose = (msg: string) => {
 export const getSoilMoisture = ai.defineTool(
   {
     name: 'getSoilMoisture',
-    description: 'Returns the current soil moisture level (Dry, Optimal, or Wet) for a specific latitude and longitude by fetching real-time data from a weather and soil API.',
+    description:
+      'Returns the current soil moisture level (Dry, Optimal, or Wet) for a specific latitude and longitude by fetching real-time data from a weather and soil API.',
     inputSchema: z.object({
       latitude: z.number().describe('The latitude of the location.'),
       longitude: z.number().describe('The longitude of the location.'),
     }),
     outputSchema: z.object({
-        moistureLevel: z.enum(['Dry', 'Optimal', 'Wet'])
+      moistureLevel: z.enum(['Dry', 'Optimal', 'Wet']),
     }),
   },
   async ({ latitude, longitude }) => {
@@ -35,42 +34,46 @@ export const getSoilMoisture = ai.defineTool(
     if (cacheResult.state === 'hit') {
       return cacheResult.data;
     }
-    
+
     if (cacheResult.state === 'stale') {
       verbose(`[STALE DATA] Using stale soil moisture data for ${latitude}, ${longitude}`);
       // Non-blocking call to refresh the cache in the background
-      getSoilAndWeatherData(latitude, longitude).then(data => {
-        const moisture = getMoistureLevel(data.current.soil_moisture_0_to_1cm);
-        setCache(cacheKey, { moistureLevel: moisture });
-      }).catch((err: unknown) => {
-        logger.error('soil_moisture_cache_refresh_failed', {
-          scope: 'ai.tools.get-soil-moisture',
-          latitude,
-          longitude,
-          error: redactSensitive(err instanceof Error ? err.message : String(err)),
+      getSoilAndWeatherData(latitude, longitude)
+        .then((data) => {
+          const moisture = getMoistureLevel(data.current.soil_moisture_0_to_1cm);
+          setCache(cacheKey, { moistureLevel: moisture });
+        })
+        .catch((err: unknown) => {
+          logger.error('soil_moisture_cache_refresh_failed', {
+            scope: 'ai.tools.get-soil-moisture',
+            latitude,
+            longitude,
+            error: redactSensitive(err instanceof Error ? err.message : String(err)),
+          });
         });
-      });
       return cacheResult.data;
     }
 
     try {
       // Fetch real data from the Open-Meteo service
       const data = await getSoilAndWeatherData(latitude, longitude);
-      
+
       // Use the helper function to determine the moisture level
-      const moisture = getMoistureLevel(data.current.soil_moisture_0_to_1cm) as 'Dry' | 'Optimal' | 'Wet';
-      
+      const moisture = getMoistureLevel(data.current.soil_moisture_0_to_1cm) as
+        | 'Dry'
+        | 'Optimal'
+        | 'Wet';
+
       const result = { moistureLevel: moisture };
       setCache(cacheKey, result);
 
       return result;
-
     } catch (error) {
-        logger.error('soil_moisture_tool_failed', {
-          scope: 'ai.tools.get-soil-moisture',
-          error: redactSensitive(error instanceof Error ? error.message : String(error)),
-        });
-        throw error instanceof Error ? error : new Error(String(error));
+      logger.error('soil_moisture_tool_failed', {
+        scope: 'ai.tools.get-soil-moisture',
+        error: redactSensitive(error instanceof Error ? error.message : String(error)),
+      });
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 );

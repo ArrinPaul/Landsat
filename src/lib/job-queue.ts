@@ -1,5 +1,3 @@
-
-
 type JobFn<T> = () => Promise<T>;
 
 type QueuedJob<T> = {
