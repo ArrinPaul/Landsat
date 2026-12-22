@@ -33,7 +33,7 @@ import { runScenarioAnalysis } from '@/ai/tools/run-scenario-analysis';
 import { geocodePlace, type GeocodeResult } from '@/services/nominatim';
 import { logger } from '@/lib/logger';
 import { redactSensitive, sanitizePromptPayload } from '@/lib/security';
-import { getAuthContext, requireRole } from '@/lib/auth';
+import { getAuthContext, type AuthContext } from '@/lib/auth';
 import { createRequestId, withTraceContext } from '@/lib/trace';
 import {
   appendUserHistory,
@@ -47,6 +47,7 @@ import {
   ChatbotInputActionSchema,
   ComputeMetricsInputActionSchema,
   CoordinatesSchema,
+  GenerateInsightActionSchema,
   GenerateReportActionSchema,
   GeocodeActionSchema,
   PredictCropYieldActionSchema,
@@ -56,7 +57,7 @@ import {
   TextToSpeechActionSchema,
   TimelapseVideoActionSchema,
 } from '@/lib/action-schemas';
-import { z } from 'zod';
+import { z, type ZodTypeAny } from 'zod';
 
 import type {
   AdvancedCropAdvice,
@@ -78,7 +79,7 @@ const getErrorMessage = (error: unknown): string => {
   return redactSensitive(String(error));
 };
 
-import { isRateLimited } from '@/ai/rate-limiter';
+import { withinRateLimit } from '@/lib/rate-limit';
 
 function normalizeConfidenceValue(value: number): number {
   if (!Number.isFinite(value)) {
@@ -113,27 +114,58 @@ function normalizeConfidenceScale<T>(data: T): T {
   return data;
 }
 
-// Generic action creator
-async function handleAction<T, U>(
-  action: (input: T) => Promise<U>,
-  input: T
+const SIGN_IN_MESSAGE = 'Please sign in to use this feature.';
+const RATE_LIMIT_MESSAGE =
+  'Too Many Requests: You have exceeded the rate limit. Please try again in a moment.';
+
+const isSignedIn = (auth: AuthContext) => auth.userId !== 'anonymous';
+
+const describeInvalidInput = (error: z.ZodError): string => {
+  const issue = error.issues[0];
+  const field = issue?.path.join('.');
+  return `Please check your input${field ? ` (${field})` : ''}: ${issue?.message ?? 'invalid value'}`;
+};
+
+type ActionOptions = {
+  /** Only the public landing-page chat. Everything else needs an account. */
+  allowAnonymous?: boolean;
+  maxPerMinute?: number;
+};
+
+/**
+ * Runs one server action: validates input, requires a session, applies the shared
+ * rate limit and retries. Always returns an error message instead of throwing, so
+ * the page can show it. `name` is explicit because production builds rename functions.
+ */
+async function handleAction<S extends ZodTypeAny, U>(
+  name: string,
+  action: (input: z.output<S>) => Promise<U>,
+  schema: S,
+  input: unknown,
+  { allowAnonymous = false, maxPerMinute = 15 }: ActionOptions = {}
 ): Promise<{ data: U | null; error: string | null }> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    return { data: null, error: describeInvalidInput(parsed.error) };
+  }
   const auth = await getAuthContext();
-  const safeInput = sanitizePromptPayload(input);
+  if (!allowAnonymous && !isSignedIn(auth)) {
+    return { data: null, error: SIGN_IN_MESSAGE };
+  }
+  const safeInput: z.output<S> = sanitizePromptPayload(parsed.data);
   const requestId = createRequestId();
 
   return withTraceContext(
-    { requestId, userId: auth.userId, ip: auth.ip, route: `action:${action.name}` },
+    { requestId, userId: auth.userId, ip: auth.ip, route: `action:${name}` },
     async () => {
-      if (isRateLimited(auth.userId, { ip: auth.ip, endpoint: action.name })) {
-        const errorMessage =
-          'Too Many Requests: You have exceeded the rate limit. Please try again in a moment.';
+      const caller = isSignedIn(auth) ? auth.userId : `ip:${auth.ip}`;
+      if (!(await withinRateLimit(`action:${name}:${caller}`, maxPerMinute, 60))) {
         logger.warn('rate_limited', {
           scope: 'lib.actions',
-          message: errorMessage,
-          action: action.name,
+          message: RATE_LIMIT_MESSAGE,
+          action: name,
         });
-        return { data: null, error: errorMessage };
+        return { data: null, error: RATE_LIMIT_MESSAGE };
       }
 
       // Explicitly check for any available credentials to enable AI features.
@@ -160,7 +192,7 @@ async function handleAction<T, U>(
         } catch (error) {
           logger.error('action_failed_attempt', {
             scope: 'lib.actions',
-            action: action.name,
+            action: name,
             attempt: attempt + 1,
             error: getErrorMessage(error),
           });
@@ -198,7 +230,7 @@ async function handleAction<T, U>(
           logger.info('action_retry_backoff', {
             scope: 'lib.actions',
             delaySeconds: delay / 1000,
-            action: action.name,
+            action: name,
           });
           await new Promise((res) => setTimeout(res, delay));
         }
@@ -211,7 +243,12 @@ async function handleAction<T, U>(
 export async function startMetricsComputationAction(
   input: ComputeMetricsInput
 ): Promise<{ data: StartComputationOutput | null; error: string | null }> {
-  return handleAction(startMetricsComputation, ComputeMetricsInputActionSchema.parse(input));
+  return handleAction(
+    'startMetricsComputation',
+    startMetricsComputation,
+    ComputeMetricsInputActionSchema,
+    input
+  );
 }
 
 export async function getMetricsResultAction(
@@ -222,14 +259,16 @@ export async function getMetricsResultAction(
   _dateRangeFrom: string,
   _dateRangeTo: string
 ): Promise<{ data: JobResultOutput | null; error: string | null }> {
-  return handleAction(getMetricsResult, z.string().min(1).parse(jobId));
+  return handleAction('getMetricsResult', getMetricsResult, z.string().min(1).max(100), jobId, {
+    // The page polls this; it costs one database read, not an AI call.
+    maxPerMinute: 120,
+  });
 }
 
 export async function suggestCoordinatesAction(locationDescription: string) {
-  return handleAction(
-    suggestCoordinates,
-    SuggestCoordinatesActionSchema.parse({ locationDescription })
-  );
+  return handleAction('suggestCoordinates', suggestCoordinates, SuggestCoordinatesActionSchema, {
+    locationDescription,
+  });
 }
 
 // Deliberately bypasses handleAction: geocoding is a plain OpenStreetMap lookup that needs no
@@ -238,22 +277,20 @@ export async function suggestCoordinatesAction(locationDescription: string) {
 export async function geocodeCityAction(
   query: string
 ): Promise<{ data: GeocodeResult[] | null; error: string | null }> {
-  const parsed = GeocodeActionSchema.parse({ query });
+  const parsed = GeocodeActionSchema.safeParse({ query });
+  if (!parsed.success) return { data: null, error: describeInvalidInput(parsed.error) };
   const auth = await getAuthContext();
+  if (!isSignedIn(auth)) return { data: null, error: SIGN_IN_MESSAGE };
   const requestId = createRequestId();
 
   return withTraceContext(
     { requestId, userId: auth.userId, ip: auth.ip, route: 'action:geocodeCityAction' },
     async () => {
-      if (isRateLimited(auth.userId, { ip: auth.ip, endpoint: 'geocodeCityAction' })) {
-        return {
-          data: null,
-          error:
-            'Too Many Requests: You have exceeded the rate limit. Please try again in a moment.',
-        };
+      if (!(await withinRateLimit(`action:geocodePlace:${auth.userId}`, 15, 60))) {
+        return { data: null, error: RATE_LIMIT_MESSAGE };
       }
       try {
-        const results = await geocodePlace(parsed.query);
+        const results = await geocodePlace(parsed.data.query);
         return { data: results, error: null };
       } catch (error) {
         logger.error('geocode_action_failed', {
@@ -267,7 +304,12 @@ export async function geocodeCityAction(
 }
 
 export async function generateInsightAction(input: GenerateDataInsightsInput) {
-  return handleAction(generateDataInsights, sanitizePromptPayload(input));
+  return handleAction(
+    'generateDataInsights',
+    generateDataInsights,
+    GenerateInsightActionSchema,
+    input
+  );
 }
 
 export async function generateReportAction(
@@ -275,40 +317,43 @@ export async function generateReportAction(
   location: string,
   dateRange: string
 ) {
-  return handleAction(
-    generateReportSummary,
-    GenerateReportActionSchema.parse({ metricsData, location, dateRange })
-  );
+  return handleAction('generateReportSummary', generateReportSummary, GenerateReportActionSchema, {
+    metricsData,
+    location,
+    dateRange,
+  });
 }
 
 export async function predictSatellitePassAction(input: { latitude: number; longitude: number }) {
-  return handleAction(predictSatellitePass, CoordinatesSchema.parse(input));
+  return handleAction('predictSatellitePass', predictSatellitePass, CoordinatesSchema, input);
 }
 
 export async function getWeatherReportAction(input: { latitude: number; longitude: number }) {
-  return handleAction(getWeatherReport, CoordinatesSchema.parse(input));
+  return handleAction('getWeatherReport', getWeatherReport, CoordinatesSchema, input);
 }
 
 export async function chatbotAction(
   input: ChatbotInput
 ): Promise<{ data: ChatbotOutput | null; error: string | null }> {
-  return handleAction(chatbot, ChatbotInputActionSchema.parse(input));
+  return handleAction('chatbot', chatbot, ChatbotInputActionSchema, input, {
+    allowAnonymous: true,
+  });
 }
 
 export async function planCropsAction(input: { latitude: number; longitude: number }) {
-  return handleAction(planCrops, CoordinatesSchema.parse(input));
+  return handleAction('planCrops', planCrops, CoordinatesSchema, input);
 }
 
 export async function scheduleIrrigationAction(input: { latitude: number; longitude: number }) {
-  return handleAction(scheduleIrrigation, CoordinatesSchema.parse(input));
+  return handleAction('scheduleIrrigation', scheduleIrrigation, CoordinatesSchema, input);
 }
 
 export async function textToSpeechAction(text: string) {
-  return handleAction(textToSpeech, TextToSpeechActionSchema.parse({ text }));
+  return handleAction('textToSpeech', textToSpeech, TextToSpeechActionSchema, { text });
 }
 
 export async function predictSoilMoistureAction(input: { latitude: number; longitude: number }) {
-  return handleAction(predictSoilMoisture, CoordinatesSchema.parse(input));
+  return handleAction('predictSoilMoisture', predictSoilMoisture, CoordinatesSchema, input);
 }
 
 export async function predictCropYieldAction(input: {
@@ -316,28 +361,35 @@ export async function predictCropYieldAction(input: {
   longitude: number;
   cropType?: string;
 }) {
-  const parsed = PredictCropYieldActionSchema.parse(input);
-  return handleAction(predictCropYield, parsed);
+  return handleAction('predictCropYield', predictCropYield, PredictCropYieldActionSchema, input);
 }
 
 export async function suggestCropAction(
   input: SuggestCropInput
 ): Promise<{ data: SuggestCropOutput | null; error: string | null }> {
-  return handleAction(suggestCrop, SuggestCropActionSchema.parse(input));
+  return handleAction('suggestCrop', suggestCrop, SuggestCropActionSchema, input);
 }
 
 export async function getAdvancedCropAdviceAction(
   input: AdvancedCropAdviceInput
 ): Promise<{ data: AdvancedCropAdvice | null; error: string | null }> {
-  return handleAction(getAdvancedCropAdvice, AdvancedCropAdviceActionSchema.parse(input));
+  return handleAction(
+    'getAdvancedCropAdvice',
+    getAdvancedCropAdvice,
+    AdvancedCropAdviceActionSchema,
+    input
+  );
 }
 
 export async function generateTimelapseVideoAction(
   input: GenerateTimelapseVideoInput
 ): Promise<{ data: GenerateTimelapseVideoOutput | null; error: string | null }> {
-  const auth = await getAuthContext();
-  requireRole(auth, ['analyst', 'admin', 'viewer']);
-  return handleAction(generateTimelapseVideo, TimelapseVideoActionSchema.parse(input));
+  return handleAction(
+    'generateTimelapseVideo',
+    generateTimelapseVideo,
+    TimelapseVideoActionSchema,
+    input
+  );
 }
 
 export async function runScenarioAnalysisAction(input: {
@@ -345,14 +397,24 @@ export async function runScenarioAnalysisAction(input: {
   longitude: number;
   scenarioDescription: string;
 }): Promise<{ data: ScenarioAnalysis | null; error: string | null }> {
-  return handleAction(runScenarioAnalysis, ScenarioAnalysisActionSchema.parse(input));
+  return handleAction(
+    'runScenarioAnalysis',
+    runScenarioAnalysis,
+    ScenarioAnalysisActionSchema,
+    input
+  );
 }
 
 export async function analyzeDroughtAndFloodRiskAction(input: {
   latitude: number;
   longitude: number;
 }): Promise<{ data: DroughtFloodRisk | null; error: string | null }> {
-  return handleAction(analyzeDroughtAndFloodRisk, CoordinatesSchema.parse(input));
+  return handleAction(
+    'analyzeDroughtAndFloodRisk',
+    analyzeDroughtAndFloodRisk,
+    CoordinatesSchema,
+    input
+  );
 }
 
 export async function saveUserPreferencesAction(
@@ -360,6 +422,8 @@ export async function saveUserPreferencesAction(
 ): Promise<{ data: boolean; error: string | null }> {
   try {
     const auth = await getAuthContext();
+    // Signed-out visitors share one id, so their data stays in their own browser.
+    if (!isSignedIn(auth)) return { data: false, error: null };
     await saveUserPreferences(auth.userId, preferences);
     return { data: true, error: null };
   } catch (error) {
@@ -373,6 +437,7 @@ export async function getUserPreferencesAction(): Promise<{
 }> {
   try {
     const auth = await getAuthContext();
+    if (!isSignedIn(auth)) return { data: null, error: null };
     const data = await getUserPreferences(auth.userId);
     return { data, error: null };
   } catch (error) {
@@ -386,6 +451,7 @@ export async function appendUserHistoryAction(
 ): Promise<{ data: boolean; error: string | null }> {
   try {
     const auth = await getAuthContext();
+    if (!isSignedIn(auth)) return { data: false, error: null };
     await appendUserHistory(auth.userId, {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       createdAt: new Date().toISOString(),
@@ -403,7 +469,8 @@ export async function listUserHistoryAction(
 ): Promise<{ data: Awaited<ReturnType<typeof listUserHistory>> | null; error: string | null }> {
   try {
     const auth = await getAuthContext();
-    const data = await listUserHistory(auth.userId, limit);
+    if (!isSignedIn(auth)) return { data: [], error: null };
+    const data = await listUserHistory(auth.userId, z.number().int().min(1).max(100).parse(limit));
     return { data, error: null };
   } catch (error) {
     return { data: null, error: getErrorMessage(error) };

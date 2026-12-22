@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateCsv, parseCsv } from '@/lib/csv';
+import { generateCsv, parseCsv, toCsv } from '@/lib/csv';
 
 describe('csv helpers', () => {
   const t = (key: string) => key;
@@ -79,5 +79,11 @@ describe('csv helpers', () => {
 
     expect(csv).toContain("'+SUM(A1:A2)");
     expect(csv).toContain("'@cmd");
+  });
+
+  it('neutralises formulas but leaves numbers usable', () => {
+    expect(toCsv([['=HYPERLINK("x")', '+1+1', '@cmd', '-2+3', '-0.31', 12, null]])).toBe(
+      `"'=HYPERLINK(""x"")",'+1+1,'@cmd,'-2+3,-0.31,12,`
+    );
   });
 });

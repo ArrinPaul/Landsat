@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parsePage } from '@/lib/api';
 import { requireAdmin } from '@/lib/require-admin';
 import { getSupabase } from '@/lib/supabase';
 
@@ -7,7 +8,7 @@ export async function GET(req: Request) {
   if ('response' in guard) return guard.response;
 
   const url = new URL(req.url);
-  const page = parseInt(url.searchParams.get('page') || '1', 10);
+  const page = parsePage(url);
   const limit = 50;
   const offset = (page - 1) * limit;
 

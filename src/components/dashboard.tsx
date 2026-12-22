@@ -10,6 +10,7 @@ import { MetricsTable } from '@/components/metrics-table';
 import { Visualizations } from '@/components/visualizations';
 import { WeatherReport } from '@/components/weather-report';
 import { LandCoverAnalysis } from '@/components/land-cover-analysis';
+import { HISTORY_STORAGE_KEY } from '@/lib/local-data';
 import { useToast } from '@/hooks/use-toast';
 import type {
   GroundTruthDataPoint,
@@ -41,7 +42,6 @@ import { PredictTabContent } from '@/components/predict-content';
 import { CropAdvisorTabContent } from '@/components/crop-advisor-content';
 
 type ComputationStatus = 'idle' | 'computing' | 'polling' | 'completed' | 'error';
-const HISTORY_STORAGE_KEY = 'earth-insights.dashboard-history';
 
 type StoredHistoryEntry = {
   id: string;

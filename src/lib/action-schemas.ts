@@ -5,7 +5,10 @@ export const CoordinatesSchema = z.object({
   longitude: z.number().finite().min(-180).max(180),
 });
 
-export const DateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const DateStringSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'That is not a real date');
 
 export const SatelliteSourceSchema = z.enum(['sentinel2', 'landsat', 'modis']);
 export type SatelliteSource = z.infer<typeof SatelliteSourceSchema>;
@@ -39,11 +42,11 @@ export const GeocodeActionSchema = z.object({
 
 export const ChatbotMessageSchema = z.object({
   role: z.enum(['user', 'model']),
-  content: z.string(),
+  content: z.string().max(8000),
 });
 
 export const ChatbotInputActionSchema = z.object({
-  messages: z.array(ChatbotMessageSchema),
+  messages: z.array(ChatbotMessageSchema).min(1).max(40),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
 });
@@ -52,10 +55,18 @@ export const SuggestCoordinatesActionSchema = z.object({
   locationDescription: z.string().min(2).max(400),
 });
 
+export const GenerateInsightActionSchema = z.object({
+  metricName: z.string().min(1).max(40),
+  firstValue: z.number().finite(),
+  lastValue: z.number().finite(),
+  percentageChange: z.number().finite(),
+  numberOfValidPoints: z.number().int().min(0),
+});
+
 export const GenerateReportActionSchema = z.object({
-  metricsData: z.string().min(1),
-  location: z.string().min(1),
-  dateRange: z.string().min(1),
+  metricsData: z.string().min(1).max(20_000),
+  location: z.string().min(1).max(200),
+  dateRange: z.string().min(1).max(100),
 });
 
 export const TextToSpeechActionSchema = z.object({
@@ -63,19 +74,17 @@ export const TextToSpeechActionSchema = z.object({
 });
 
 export const PredictCropYieldActionSchema = CoordinatesSchema.extend({
-  cropType: z.string().default('Maize'),
+  cropType: z.string().max(60).default('Maize'),
 });
 
 export const ScenarioAnalysisActionSchema = CoordinatesSchema.extend({
   scenarioDescription: z.string().min(3).max(1200),
 });
 
-export const AdvancedCropAdviceActionSchema = z.object({
-  crop: z.string(),
-  latitude: z.number(),
-  longitude: z.number(),
-  climateDescription: z.string(),
-  language: z.string().default('en'),
+export const AdvancedCropAdviceActionSchema = CoordinatesSchema.extend({
+  crop: z.string().min(1).max(60),
+  climateDescription: z.string().max(1000),
+  language: z.string().max(10).default('en'),
 });
 
 export const TimelapseVideoActionSchema = z.object({
@@ -85,10 +94,8 @@ export const TimelapseVideoActionSchema = z.object({
   endDate: DateStringSchema,
 });
 
-export const SuggestCropActionSchema = z.object({
-  latitude: z.number(),
-  longitude: z.number(),
-  climateDescription: z.string(),
-  currentCrop: z.string().optional(),
-  language: z.string().default('en'),
+export const SuggestCropActionSchema = CoordinatesSchema.extend({
+  climateDescription: z.string().max(1000),
+  currentCrop: z.string().max(60).optional(),
+  language: z.string().max(10).default('en'),
 });

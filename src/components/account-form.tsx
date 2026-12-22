@@ -55,7 +55,7 @@ export function AccountForm() {
       const res = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: identity.name, avatarUrl: identity.avatarUrl || undefined }),
+        body: JSON.stringify({ name: identity.name, avatarUrl: identity.avatarUrl.trim() }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));

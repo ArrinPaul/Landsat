@@ -19,6 +19,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { clearLocalUserData } from '@/lib/local-data';
 import { useToast } from '@/hooks/use-toast';
 
 const registerSchema = z.object({
@@ -56,6 +57,8 @@ export default function RegisterPage() {
         throw new Error(data.error || 'Failed to create account');
       }
 
+      // Someone else may have used this browser before.
+      clearLocalUserData();
       toast({ title: 'Account created', description: "Let's get you set up." });
       router.push('/onboarding');
       router.refresh();

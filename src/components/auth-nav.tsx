@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LogIn, LogOut, ShieldCheck, UserCircle, Mail, User, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { clearLocalUserData } from '@/lib/local-data';
 import { useToast } from '@/hooks/use-toast';
 import {
   DropdownMenu,
@@ -38,6 +39,7 @@ export function AuthNav({
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
+    clearLocalUserData();
     toast({ title: 'Signed out' });
     router.push('/');
     router.refresh();

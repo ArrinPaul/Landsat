@@ -8,6 +8,7 @@ import { ScrollArea } from './ui/scroll-area';
 import { MessageSquare, Send, X, Loader2, Bot, Mic, Volume2, Play, Pause } from 'lucide-react';
 import { appendUserHistoryAction, chatbotAction, listUserHistoryAction } from '@/lib/actions';
 import type { ChatMessage } from '@/lib/types';
+import { CHAT_STORAGE_KEY } from '@/lib/local-data';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -18,8 +19,6 @@ interface MessageWithAudio extends ChatMessage {
   audioDataUri?: string;
   audioState?: AudioState;
 }
-
-const CHAT_STORAGE_KEY = 'earth-insights.chat-history';
 
 // Add types for Web Speech API
 interface SpeechRecognitionEvent extends Event {
@@ -120,7 +119,11 @@ export function Chatbot({ lat, lon }: { lat?: string; lon?: string }) {
       setIsLoading(true);
 
       const result = await chatbotAction({
-        messages: nextMessages,
+        // Text only: audio would push the request past the server's 1 MB limit.
+        messages: nextMessages.slice(-20).map(({ role, content }) => ({
+          role,
+          content: content.slice(0, 8000),
+        })),
         latitude: lat ? parseFloat(lat) : undefined,
         longitude: lon ? parseFloat(lon) : undefined,
       });

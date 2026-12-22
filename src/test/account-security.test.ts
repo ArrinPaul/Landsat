@@ -1,0 +1,183 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFakeSupabase } from './fake-supabase';
+
+let fake = createFakeSupabase();
+let cookie: string | undefined;
+
+vi.mock('@/lib/supabase', () => ({ getSupabase: () => fake.client }));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: () => (cookie ? { value: cookie } : undefined) }),
+  headers: async () => new Headers(),
+}));
+
+import { POST as login } from '@/app/api/auth/login/route';
+import { POST as register } from '@/app/api/auth/register/route';
+import { GET as onboardingGet, POST as onboardingPost } from '@/app/api/onboarding/route';
+import { PATCH as changePassword } from '@/app/api/profile/password/route';
+import { GET as profileGet, PATCH as profilePatch } from '@/app/api/profile/route';
+import {
+  appendUserHistoryAction,
+  getUserPreferencesAction,
+  listUserHistoryAction,
+  predictCropYieldAction,
+  saveUserPreferencesAction,
+} from '@/lib/actions';
+import { getAuthContext } from '@/lib/auth';
+
+const send = (body: unknown, ip = '1.1.1.1') =>
+  new Request('http://test/', {
+    method: 'POST',
+    headers: { 'cf-connecting-ip': ip },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+const cookieFrom = (res: Response) =>
+  res.headers.get('set-cookie')?.match(/auth-token=([^;]+)/)?.[1];
+const PASSWORD = 'Passw0rd!';
+
+async function signUp(email = 'a@example.com') {
+  const res = await register(send({ name: 'Test User', email, password: PASSWORD }));
+  expect(res.status).toBe(200);
+  cookie = cookieFrom(res);
+  return fake.tables.users.find((u) => u.email === email.toLowerCase())!;
+}
+
+beforeEach(() => {
+  process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
+  fake = createFakeSupabase();
+  cookie = undefined;
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('sessions follow the account', () => {
+  it('ends when the account is disabled', async () => {
+    const user = await signUp();
+    expect((await getAuthContext()).userId).toBe(user.id);
+    user.disabled = true;
+    expect((await getAuthContext()).userId).toBe('anonymous');
+  });
+
+  it('uses the current role, not the one in the token', async () => {
+    const user = await signUp();
+    user.role = 'admin';
+    expect((await getAuthContext()).role).toBe('admin');
+    user.role = 'viewer';
+    expect((await getAuthContext()).role).toBe('viewer');
+  });
+
+  it('signs out other devices on password change but keeps this one', async () => {
+    await signUp();
+    const otherDevice = cookie;
+    const res = await changePassword(
+      send({ currentPassword: PASSWORD, newPassword: 'N3wPassw0rd' })
+    );
+    expect(res.status).toBe(200);
+    expect((await getAuthContext()).userId).toBe('anonymous');
+    cookie = cookieFrom(res);
+    expect((await getAuthContext()).userId).not.toBe('anonymous');
+    expect(cookie).not.toBe(otherDevice);
+  });
+
+  it('grants nothing when the database is unreachable', async () => {
+    await signUp();
+    fake.state.down = true;
+    expect((await getAuthContext()).userId).toBe('anonymous');
+  });
+});
+
+describe('login and registration', () => {
+  it('treats email case and spaces as the same account', async () => {
+    await signUp('Mixed@Example.com');
+    const again = await register(
+      send({ name: 'Other', email: ' mixed@example.COM ', password: PASSWORD })
+    );
+    expect(again.status).toBe(409);
+    expect((await login(send({ email: 'MIXED@example.com', password: PASSWORD }))).status).toBe(
+      200
+    );
+  });
+
+  it('stops password guessing, without locking the owner out elsewhere', async () => {
+    await signUp();
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      codes.push((await login(send({ email: 'a@example.com', password: 'guess' }))).status);
+    }
+    expect(codes.slice(0, 10).every((c) => c === 401)).toBe(true);
+    expect(codes.slice(10)).toEqual([429, 429]);
+    const owner = await login(send({ email: 'a@example.com', password: PASSWORD }, '2.2.2.2'));
+    expect(owner.status).toBe(200);
+  });
+
+  it('answers malformed JSON with 400', async () => {
+    expect((await login(send('{bad'))).status).toBe(400);
+    expect((await register(send('{bad'))).status).toBe(400);
+  });
+
+  it('records sign-ups, logins and failed logins', async () => {
+    await signUp();
+    await login(send({ email: 'a@example.com', password: PASSWORD }));
+    await login(send({ email: 'a@example.com', password: 'nope' }));
+    expect(fake.tables.account_events.map((e) => e.event_type)).toEqual([
+      'signup',
+      'login',
+      'login_failed',
+    ]);
+  });
+});
+
+describe('signed-out visitors', () => {
+  it('store and read nothing on the server', async () => {
+    await appendUserHistoryAction('chat', { messages: [{ role: 'user', content: 'private' }] });
+    await saveUserPreferencesAction({ language: 'hi' });
+    expect(fake.tables.user_history ?? []).toEqual([]);
+    expect(fake.tables.user_preferences ?? []).toEqual([]);
+    expect((await listUserHistoryAction()).data).toEqual([]);
+    expect((await getUserPreferencesAction()).data).toBeNull();
+  });
+
+  it('cannot run the farming tools', async () => {
+    const res = await predictCropYieldAction({ latitude: 30, longitude: 75, cropType: 'Rice' });
+    expect(res.data).toBeNull();
+    expect(res.error).toMatch(/sign in/i);
+  });
+});
+
+describe('farm profile', () => {
+  const farm = {
+    locationState: 'Punjab',
+    locationDistrict: 'Ludhiana',
+    farmSizeAcres: 5,
+    soilType: 'Loamy',
+    plantingSeason: 'Rabi',
+    machineryAccess: 'Tractor',
+  };
+
+  it('keeps every field from onboarding and from settings', async () => {
+    await signUp();
+    expect((await onboardingPost(send({ step: 3, complete: true, data: farm }))).status).toBe(200);
+    expect((await (await onboardingGet()).json()).profile).toMatchObject(farm);
+    expect((await profilePatch(send({ ...farm, soilType: 'Clay' }))).status).toBe(200);
+    expect((await (await profileGet()).json()).profile).toMatchObject({
+      ...farm,
+      soilType: 'Clay',
+    });
+  });
+
+  it('can clear a number, and refuses oversized or wrong values', async () => {
+    await signUp();
+    await profilePatch(send(farm));
+    expect((await profilePatch(send({ farmSizeAcres: null }))).status).toBe(200);
+    expect(fake.tables.profiles[0].farm_size_acres).toBeNull();
+    expect((await profilePatch(send({ phone: '9'.repeat(5000) }))).status).toBe(400);
+    expect((await profilePatch(send({ farmingExperienceYears: 2.5 }))).status).toBe(400);
+    expect((await profilePatch(send({ avatarUrl: 'javascript:alert(1)' }))).status).toBe(400);
+  });
+
+  it('saving a step later does not undo a finished onboarding', async () => {
+    const user = await signUp();
+    await onboardingPost(send({ step: 3, complete: true, data: farm }));
+    await onboardingPost(send({ step: 1, complete: false, data: farm }));
+    expect(user.onboarding_completed).toBe(true);
+  });
+});
