@@ -61,39 +61,39 @@ Beyond imagery, it adds weather from Open-Meteo and AI-assisted tools for farmer
 
 ## Features
 
-| Area | What it does |
-| :--- | :--- |
-| **Satellite analytics** | Time series of NDVI, NDWI, NDBI and NBR for any point or drawn polygon, with a selectable source (Sentinel-2, Landsat 8/9 or MODIS), date range and radius (10 to 2000 m). True-colour thumbnails and a timelapse. |
-| **Land-cover change** | Area of vegetation, water, built-up and other surfaces at the start and end of the period, with absolute and percentage change and before/after maps. |
-| **AI change insights** | Gemini explains what changed and why it may have happened, and writes a report summary. |
-| **Ground-truth comparison** | Upload your own `date,value` CSV and compare it with the satellite series in a scatter plot. Export the computed metrics as CSV. An example is in `test_ground_truth.csv`. |
-| **Predict suite** | Weather forecast, crop planning, irrigation schedule, soil moisture, crop yield, drought and flood risk, scenario analysis and satellite pass prediction. |
-| **Crop advisor** | Crop suggestions and detailed advice on planting density, pests and fertilization, with text-to-speech playback. |
-| **AI assistant** | A floating chatbot grounded in agriculture and satellite topics. |
-| **Accounts** | Registration, login, onboarding that captures farm details, profile and password management, and saved history and preferences. |
-| **Admin area** | User management, activity log, analysis log and usage analytics for administrators. |
-| **13 languages** | Assamese, Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Spanish, Tamil and Telugu, with light and dark themes. |
+| Area                        | What it does                                                                                                                                                                                                       |
+| :-------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Satellite analytics**     | Time series of NDVI, NDWI, NDBI and NBR for any point or drawn polygon, with a selectable source (Sentinel-2, Landsat 8/9 or MODIS), date range and radius (10 to 2000 m). True-colour thumbnails and a timelapse. |
+| **Land-cover change**       | Area of vegetation, water, built-up and other surfaces at the start and end of the period, with absolute and percentage change and before/after maps.                                                              |
+| **AI change insights**      | Gemini explains what changed and why it may have happened, and writes a report summary.                                                                                                                            |
+| **Ground-truth comparison** | Upload your own `date,value` CSV and compare it with the satellite series in a scatter plot. Export the computed metrics as CSV. An example is in `test_ground_truth.csv`.                                         |
+| **Predict suite**           | Weather forecast, crop planning, irrigation schedule, soil moisture, crop yield, drought and flood risk, scenario analysis and satellite pass prediction.                                                          |
+| **Crop advisor**            | Crop suggestions and detailed advice on planting density, pests and fertilization, with text-to-speech playback.                                                                                                   |
+| **AI assistant**            | A floating chatbot grounded in agriculture and satellite topics.                                                                                                                                                   |
+| **Accounts**                | Registration, login, onboarding that captures farm details, profile and password management, and saved history and preferences.                                                                                    |
+| **Admin area**              | User management, activity log, analysis log and usage analytics for administrators.                                                                                                                                |
+| **13 languages**            | Assamese, Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Spanish, Tamil and Telugu, with light and dark themes.                                                                    |
 
 ## How the analysis works
 
 **Imagery sources** (selected per request):
 
-| Source | Earth Engine collection | Resolution |
-| :--- | :--- | :--- |
-| `sentinel2` | `COPERNICUS/S2_SR_HARMONIZED` | 10 m |
-| `landsat` | `LANDSAT/LC09/C02/T1_L2` merged with `LC08` | 30 m |
-| `modis` | `MODIS/061/MOD09GA` | 500 m |
+| Source      | Earth Engine collection                     | Resolution |
+| :---------- | :------------------------------------------ | :--------- |
+| `sentinel2` | `COPERNICUS/S2_SR_HARMONIZED`               | 10 m       |
+| `landsat`   | `LANDSAT/LC09/C02/T1_L2` merged with `LC08` | 30 m       |
+| `modis`     | `MODIS/061/MOD09GA`                         | 500 m      |
 
 Scenes with 75% or more cloud cover are filtered out for Sentinel-2 and Landsat. For a drawn polygon the indices are averaged over the whole shape. For a point, a circle of the chosen radius is used.
 
 **Spectral indices** are normalized differences of two bands, $(A - B)/(A + B)$:
 
-| Index | Measures | Sentinel-2 bands |
-| :--- | :--- | :--- |
-| NDVI | Vegetation vigour | NIR `B8`, red `B4` |
-| NDWI | Surface water | green `B3`, NIR `B8` |
-| NDBI | Built-up surfaces | SWIR `B11`, NIR `B8` |
-| NBR | Burn severity | NIR `B8A`, SWIR `B12` |
+| Index | Measures          | Sentinel-2 bands      |
+| :---- | :---------------- | :-------------------- |
+| NDVI  | Vegetation vigour | NIR `B8`, red `B4`    |
+| NDWI  | Surface water     | green `B3`, NIR `B8`  |
+| NDBI  | Built-up surfaces | SWIR `B11`, NIR `B8`  |
+| NBR   | Burn severity     | NIR `B8A`, SWIR `B12` |
 
 Landsat and MODIS use the equivalent bands for their sensors.
 
@@ -133,16 +133,16 @@ flowchart LR
 
 ## Tech stack
 
-| Layer | Technology |
-| :--- | :--- |
-| Framework | Next.js 15 (App Router, Turbopack, Server Actions), React 18, TypeScript 5 |
-| UI | Tailwind CSS 3, Radix UI, Recharts, Leaflet with leaflet-draw |
-| AI | Google Genkit 1.21, Gemini, Groq SDK, HuggingFace Inference |
-| Earth observation | `@google/earthengine`, Open-Meteo, Nominatim (OpenStreetMap) |
-| Data and auth | Supabase PostgreSQL, `bcryptjs`, `jose` (signed session cookie) |
-| Validation | Zod |
-| Quality | Vitest, Playwright, ESLint, Prettier, Husky |
-| Hosting | Firebase App Hosting (`apphosting.yaml`) |
+| Layer             | Technology                                                                 |
+| :---------------- | :------------------------------------------------------------------------- |
+| Framework         | Next.js 15 (App Router, Turbopack, Server Actions), React 18, TypeScript 5 |
+| UI                | Tailwind CSS 3, Radix UI, Recharts, Leaflet with leaflet-draw              |
+| AI                | Google Genkit 1.21, Gemini, Groq SDK, HuggingFace Inference                |
+| Earth observation | `@google/earthengine`, Open-Meteo, Nominatim (OpenStreetMap)               |
+| Data and auth     | Supabase PostgreSQL, `bcryptjs`, `jose` (signed session cookie)            |
+| Validation        | Zod                                                                        |
+| Quality           | Vitest, Playwright, ESLint, Prettier, Husky                                |
+| Hosting           | Render                                                                     |
 
 ## Quickstart
 
@@ -180,17 +180,17 @@ update users set role = 'admin' where email = 'you@example.com';
 
 Copy `.env.example` to `.env.local`. Never commit it.
 
-| Variable | Required | Purpose |
-| :--- | :---: | :--- |
-| `JWT_SECRET` | Yes | Random string of at least 32 characters used to sign session cookies |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase project |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-side database access. It bypasses RLS, so keep it secret. |
-| `GEMINI_API_KEY` | One AI key | Primary AI provider. `GOOGLE_GENAI_API_KEY` is an accepted alias. |
-| `GROQ_API_KEY`, `HUGGINGFACE_API_KEY` | No | Fallback AI providers |
-| `GOOGLE_APPLICATION_CREDENTIALS_JSON` | For satellite analysis | Service-account key as a single-line JSON string. Without it, Earth Engine analysis fails. |
-| `AUTH_REQUIRED` | No | Set `true` to make server actions reject callers without a session instead of treating them as anonymous viewers |
-| `JOB_QUEUE_CONCURRENCY` | No | Concurrent Earth Engine jobs per server instance (default `2`) |
-| `NODE_ENV` | No | `development` by default |
+| Variable                                                    |        Required        | Purpose                                                                                                          |
+| :---------------------------------------------------------- | :--------------------: | :--------------------------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`                                                |          Yes           | Random string of at least 32 characters used to sign session cookies                                             |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` |          Yes           | Supabase project                                                                                                 |
+| `SUPABASE_SERVICE_ROLE_KEY`                                 |          Yes           | Server-side database access. It bypasses RLS, so keep it secret.                                                 |
+| `GEMINI_API_KEY`                                            |       One AI key       | Primary AI provider. `GOOGLE_GENAI_API_KEY` is an accepted alias.                                                |
+| `GROQ_API_KEY`, `HUGGINGFACE_API_KEY`                       |           No           | Fallback AI providers                                                                                            |
+| `GOOGLE_APPLICATION_CREDENTIALS_JSON`                       | For satellite analysis | Service-account key as a single-line JSON string. Without it, Earth Engine analysis fails.                       |
+| `AUTH_REQUIRED`                                             |           No           | Set `true` to make server actions reject callers without a session instead of treating them as anonymous viewers |
+| `JOB_QUEUE_CONCURRENCY`                                     |           No           | Concurrent Earth Engine jobs per server instance (default `2`)                                                   |
+| `NODE_ENV`                                                  |           No           | `development` by default                                                                                         |
 
 ## AI engine
 
@@ -227,31 +227,31 @@ Roles are `viewer` (the default), `analyst` and `admin`. **Only `admin` is enfor
 
 Supabase PostgreSQL, set up by `supabase/migrations/0001` to `0006`. All server access uses the service-role key, which bypasses Row Level Security by design, so RLS is enabled but acts as a backstop.
 
-| Table | Purpose |
-| :--- | :--- |
-| `users` | Accounts, role, onboarding progress, disabled flag, last login |
-| `profiles` | Farm details from onboarding (location, soil type, planting season, machinery access) |
-| `account_events` | Audit trail for account actions |
-| `user_preferences` | Language, theme and other preferences |
-| `user_history` | Dashboard and chat history |
-| `analysis_jobs` | Earth Engine job status, input and result |
-| `system_metrics` | Usage metrics shown in admin analytics |
+| Table              | Purpose                                                                               |
+| :----------------- | :------------------------------------------------------------------------------------ |
+| `users`            | Accounts, role, onboarding progress, disabled flag, last login                        |
+| `profiles`         | Farm details from onboarding (location, soil type, planting season, machinery access) |
+| `account_events`   | Audit trail for account actions                                                       |
+| `user_preferences` | Language, theme and other preferences                                                 |
+| `user_history`     | Dashboard and chat history                                                            |
+| `analysis_jobs`    | Earth Engine job status, input and result                                             |
+| `system_metrics`   | Usage metrics shown in admin analytics                                                |
 
 ## Server actions
 
 The app's API is a set of Next.js Server Actions in `src/lib/actions.ts`, validated by Zod schemas in `src/lib/action-schemas.ts`. Each returns `{ data, error }`.
 
-| Action | Purpose |
-| :--- | :--- |
-| `startMetricsComputationAction`, `getMetricsResultAction` | Start an Earth Engine job and poll for its result |
-| `suggestCoordinatesAction`, `geocodeCityAction` | Turn a place name into coordinates |
-| `generateInsightAction`, `generateReportAction` | AI insights and report summary |
-| `getWeatherReportAction`, `predictSatellitePassAction` | Weather and satellite passes |
-| `planCropsAction`, `suggestCropAction`, `getAdvancedCropAdviceAction` | Crop planning and advice |
-| `scheduleIrrigationAction`, `predictSoilMoistureAction`, `predictCropYieldAction` | Irrigation, soil moisture and yield |
-| `analyzeDroughtAndFloodRiskAction`, `runScenarioAnalysisAction` | Hazard risk and what-if analysis |
-| `generateTimelapseVideoAction`, `textToSpeechAction`, `chatbotAction` | Timelapse, speech and chat |
-| `saveUserPreferencesAction`, `getUserPreferencesAction`, `appendUserHistoryAction`, `listUserHistoryAction` | Preferences and history |
+| Action                                                                                                      | Purpose                                           |
+| :---------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
+| `startMetricsComputationAction`, `getMetricsResultAction`                                                   | Start an Earth Engine job and poll for its result |
+| `suggestCoordinatesAction`, `geocodeCityAction`                                                             | Turn a place name into coordinates                |
+| `generateInsightAction`, `generateReportAction`                                                             | AI insights and report summary                    |
+| `getWeatherReportAction`, `predictSatellitePassAction`                                                      | Weather and satellite passes                      |
+| `planCropsAction`, `suggestCropAction`, `getAdvancedCropAdviceAction`                                       | Crop planning and advice                          |
+| `scheduleIrrigationAction`, `predictSoilMoistureAction`, `predictCropYieldAction`                           | Irrigation, soil moisture and yield               |
+| `analyzeDroughtAndFloodRiskAction`, `runScenarioAnalysisAction`                                             | Hazard risk and what-if analysis                  |
+| `generateTimelapseVideoAction`, `textToSpeechAction`, `chatbotAction`                                       | Timelapse, speech and chat                        |
+| `saveUserPreferencesAction`, `getUserPreferencesAction`, `appendUserHistoryAction`, `listUserHistoryAction` | Preferences and history                           |
 
 Auth, profile and admin features use conventional route handlers under `src/app/api/` (`auth/*`, `profile/*`, `onboarding`, `admin/*`).
 
@@ -264,7 +264,7 @@ Auth, profile and admin features use conventional route handlers under `src/app/
 - **Secret redaction.** Error messages and logs have bearer tokens, API keys and long token-like strings removed.
 - **Validation.** Server actions parse their input with Zod, including coordinate ranges.
 - **Rate limiting.** Each user, IP and action is limited to 15 requests per minute. The limiter is in memory, so it is per server instance and resets on restart.
-- **Supply chain.** CI runs `npm audit` and fails on high-severity findings.
+- **Supply chain.** CI runs `npm audit` and fails on critical findings in production packages; high ones are listed in the log.
 
 ## Testing
 
@@ -277,19 +277,19 @@ npm run typecheck && npm run lint
 
 Vitest covers server-action contracts, change analysis, CSV parsing and JWT handling. Playwright (`e2e/dashboard.spec.ts`) checks that anonymous visitors are redirected to `/login` for the protected pages. Earth Engine, Gemini and Supabase are not exercised by the automated tests, so those integrations need manual checks with real credentials.
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests, contract tests, a high-severity audit and a production build on every push and pull request to `main`. A Husky pre-commit hook is also configured.
+CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. One job checks formatting, lint, types, unit tests and critical vulnerabilities; the other builds the app and runs the Playwright browser tests against that build. A Husky pre-commit hook also runs lint, types and unit tests.
 
 ## Scripts
 
-| Command | What it does |
-| :--- | :--- |
-| `npm run dev` | Dev server on port 9003 with Turbopack |
-| `npm run build` / `npm start` | Production build and server |
-| `npm run genkit:dev` | Genkit Developer UI for the AI flows |
-| `npm run typecheck`, `npm run lint` | Type check and ESLint (zero warnings allowed) |
-| `npm test`, `npm run test:contracts`, `npm run test:e2e` | Test suites |
-| `npm run security:audit` | `npm audit` at high severity |
-| `npm run format`, `npm run format:check` | Prettier |
+| Command                                                  | What it does                                  |
+| :------------------------------------------------------- | :-------------------------------------------- |
+| `npm run dev`                                            | Dev server on port 9003 with Turbopack        |
+| `npm run build` / `npm start`                            | Production build and server                   |
+| `npm run genkit:dev`                                     | Genkit Developer UI for the AI flows          |
+| `npm run typecheck`, `npm run lint`                      | Type check and ESLint (zero warnings allowed) |
+| `npm test`, `npm run test:contracts`, `npm run test:e2e` | Test suites                                   |
+| `npm run security:audit`                                 | `npm audit` at high severity                  |
+| `npm run format`, `npm run format:check`                 | Prettier                                      |
 
 ## Project structure
 
@@ -310,13 +310,12 @@ LandSat/
 ├── infra/gcp/            GCP definitions (Cloud Run jobs, workflow, Pub/Sub, alerts, budget)
 ├── artifacts/ml-phase2/  Records from a land-cover model experiment (not used at runtime)
 ├── docs/superpowers/     Frontend rework design spec and plan
-├── apphosting.yaml       Firebase App Hosting config
 └── test_ground_truth.csv Example ground-truth CSV
 ```
 
 ## Deployment
 
-The app is configured for Firebase App Hosting (`apphosting.yaml`, `.firebaserc`, up to 5 instances). Set the variables from [Configuration](#configuration) as secrets, apply the Supabase migrations and deploy. Because the rate limiter and job queue live in process memory, each instance has its own limits and queue.
+The app runs on Render as a Node web service: build with `npm ci --include=dev && npm run build`, start with `npm run start`. Set the variables from [Configuration](#configuration) as secrets and apply the Supabase migrations before deploying code that needs them. In Render, set auto-deploy to "After CI checks pass" so a failing `main` never ships. Because the rate limiter and job queue live in process memory, each instance has its own limits and queue.
 
 `infra/gcp/` holds definitions for a larger batch pipeline (preprocess, train and inference Cloud Run jobs, a workflow, Pub/Sub topics, alerts and a budget). They are infrastructure definitions only, and the app does not call them today.
 
@@ -334,21 +333,21 @@ The app builds, type-checks, lints cleanly and passes its 21 unit and contract t
 
 ## Troubleshooting
 
-| Symptom | Likely cause | Fix |
-| :--- | :--- | :--- |
-| Every sign-in or session check fails | `JWT_SECRET` is missing or shorter than 32 characters | Set a long random `JWT_SECRET` and restart. |
-| Database errors, or registration fails | Supabase variables are empty or migrations were not run | Set the three Supabase variables and run `supabase/migrations/0001` to `0006` in order. |
-| "All AI and Satellite services are disabled" | No AI key and no Earth Engine credentials are set | Set `GEMINI_API_KEY` (or another AI key) and/or `GOOGLE_APPLICATION_CREDENTIALS_JSON`. |
-| "GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable not set" | Satellite analysis needs a service-account key | Add the service-account JSON as a single line. |
-| "No valid satellite imagery found" | No scenes for that place, dates and cloud limit | Widen the date range, increase the radius or try another source. |
-| "Too Many Requests" | More than 15 calls per minute to one action | Wait a minute. The limit is per user, IP and action. |
-| Redirected from `/admin` to `/dashboard` | Your account is not an admin | Set `role = 'admin'` for your user in the `users` table. |
-| Node version error on install or start | Node outside `>=24.11.1 <25` | Use `nvm use` with the pinned `.nvmrc`. |
-| Lint fails in CI on a warning | ESLint runs with `--max-warnings=0` | Fix the warning, or run `npm run lint:fix`. |
+| Symptom                                                            | Likely cause                                            | Fix                                                                                     |
+| :----------------------------------------------------------------- | :------------------------------------------------------ | :-------------------------------------------------------------------------------------- |
+| Every sign-in or session check fails                               | `JWT_SECRET` is missing or shorter than 32 characters   | Set a long random `JWT_SECRET` and restart.                                             |
+| Database errors, or registration fails                             | Supabase variables are empty or migrations were not run | Set the three Supabase variables and run `supabase/migrations/0001` to `0006` in order. |
+| "All AI and Satellite services are disabled"                       | No AI key and no Earth Engine credentials are set       | Set `GEMINI_API_KEY` (or another AI key) and/or `GOOGLE_APPLICATION_CREDENTIALS_JSON`.  |
+| "GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable not set" | Satellite analysis needs a service-account key          | Add the service-account JSON as a single line.                                          |
+| "No valid satellite imagery found"                                 | No scenes for that place, dates and cloud limit         | Widen the date range, increase the radius or try another source.                        |
+| "Too Many Requests"                                                | More than 15 calls per minute to one action             | Wait a minute. The limit is per user, IP and action.                                    |
+| Redirected from `/admin` to `/dashboard`                           | Your account is not an admin                            | Set `role = 'admin'` for your user in the `users` table.                                |
+| Node version error on install or start                             | Node outside `>=24.11.1 <25`                            | Use `nvm use` with the pinned `.nvmrc`.                                                 |
+| Lint fails in CI on a warning                                      | ESLint runs with `--max-warnings=0`                     | Fix the warning, or run `npm run lint:fix`.                                             |
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before opening a PR, which are the same checks CI runs. Never commit `.env` files, service-account keys or API keys.
+Issues and pull requests are welcome. Run `npm run format`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run test:e2e` before opening a PR, which are the same checks CI runs. Never commit `.env` files, service-account keys or API keys.
 
 ## License
 
