@@ -71,11 +71,11 @@ Surface-reflectance bands are stored as scaled integers and are converted before
 
 $$\rho = \text{DN}\cdot s + o$$
 
-| Source                       |  Scale $s$   |  Offset $o$  |
-| :--------------------------- | :----------: | :----------: |
-| Landsat Collection 2 Level 2 |  0.0000275   |     −0.2     |
-| MODIS MOD09GA                |    0.0001    |      0       |
-| Sentinel-2 SR                |    0.0001    |      0       |
+| Source                       | Scale $s$ | Offset $o$ |
+| :--------------------------- | :-------: | :--------: |
+| Landsat Collection 2 Level 2 | 0.0000275 |    −0.2    |
+| MODIS MOD09GA                |  0.0001   |     0      |
+| Sentinel-2 SR                |  0.0001   |     0      |
 
 Because the indices are ratios, scaling matters mainly for the Landsat offset and for reflectance values shown on their own.
 
