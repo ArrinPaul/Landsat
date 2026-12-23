@@ -32,7 +32,7 @@ import {
   MapPinned,
   X,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, settle } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { parseCsv } from '@/lib/csv';
 import { suggestCoordinatesAction, geocodeCityAction } from '@/lib/actions';
@@ -174,7 +174,7 @@ export function InputPanel({
       return;
     }
     setIsSuggesting(true);
-    const result = await suggestCoordinatesAction(locationDesc);
+    const result = await settle(suggestCoordinatesAction(locationDesc));
     if (result.error) {
       toast({
         title: t('predict.error.aiError.title'),
@@ -196,7 +196,7 @@ export function InputPanel({
     if (!citySearch || citySearch.trim().length < 2) return;
     setIsGeocoding(true);
     setGeocodeResults([]);
-    const result = await geocodeCityAction(citySearch);
+    const result = await settle(geocodeCityAction(citySearch));
     if (result.error) {
       toast({ title: 'Search failed', description: result.error, variant: 'destructive' });
     } else if (result.data && result.data.length > 0) {

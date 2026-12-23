@@ -132,7 +132,7 @@
   "dashboard.history.toast.description": "Loaded settings for {location}",
   "dashboard.csv.error.title": "CSV Parsing Error",
   "dashboard.csv.error.columns": "CSV must contain 'date' and 'value' columns.",
-  "dashboard.csv.error.parse": "Failed to parse CSV file. Please check the format.",
+  "dashboard.csv.error.parse": "No usable rows found. Each row needs a date like 2026-01-31 and a number.",
   "dashboard.csv.success.title": "Success",
   "dashboard.csv.success.description": "{count} ground truth points loaded.",
   "dashboard.welcome.title": "Welcome to Earth Insights",

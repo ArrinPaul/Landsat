@@ -1,5 +1,8 @@
-import { redirect } from 'next/navigation';
+'use client';
+
+import { PredictTabContent } from '@/components/predict-content';
+import { ToolPage } from '@/components/tool-page';
 
 export default function PredictPage() {
-  redirect('/dashboard');
+  return <ToolPage>{({ lat, lon }) => <PredictTabContent lat={lat} lon={lon} />}</ToolPage>;
 }

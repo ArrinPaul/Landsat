@@ -31,6 +31,7 @@ import {
 } from '@/lib/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Map, Loader2, AlertTriangle } from 'lucide-react';
+import { settle } from '@/lib/utils';
 import { useLanguage } from '@/hooks/use-language';
 import { Chatbot } from './chatbot';
 import { MonitoringCard } from './monitoring-card';
@@ -200,6 +201,7 @@ export function Dashboard() {
         const elapsedTime = Date.now() - pollStartTime;
         setProgress(Math.min(95, (elapsedTime / POLLING_TIMEOUT) * 100)); // Cap progress at 95% until completion
 
+        // One lost poll is not a failed analysis: the next one asks again.
         const response = await getMetricsResultAction(
           jobId,
           parseFloat(currentLat),
@@ -207,7 +209,8 @@ export function Dashboard() {
           currentLocationDesc,
           formatISO(currentDateRangeFrom, { representation: 'date' }),
           formatISO(currentDateRangeTo, { representation: 'date' })
-        );
+        ).catch(() => null);
+        if (!response) return;
 
         if (response.data) {
           if (response.data.status === 'completed') {
@@ -299,17 +302,19 @@ export function Dashboard() {
       polygon: mode === 'polygon' ? (polygon ?? undefined) : undefined,
     };
     setHistory((prev) => [newHistoryEntry, ...prev.slice(0, 9)]);
-    void appendUserHistoryAction('dashboard', {
-      lat: effectiveLat,
-      lon: effectiveLon,
-      locationDesc,
-      dateFrom: dateRange.from?.toISOString(),
-      dateTo: dateRange.to?.toISOString(),
-      radiusMeters,
-      satelliteSource,
-      mode,
-      polygon: mode === 'polygon' ? polygon : undefined,
-    });
+    void settle(
+      appendUserHistoryAction('dashboard', {
+        lat: effectiveLat,
+        lon: effectiveLon,
+        locationDesc,
+        dateFrom: dateRange.from?.toISOString(),
+        dateTo: dateRange.to?.toISOString(),
+        radiusMeters,
+        satelliteSource,
+        mode,
+        polygon: mode === 'polygon' ? polygon : undefined,
+      })
+    );
 
     // Don't await ancillary data, let it fetch in the background
     setIsFetchingPass(true);
@@ -332,15 +337,17 @@ export function Dashboard() {
 
     setProgress(15);
 
-    const result = await startMetricsComputationAction({
-      latitude: parseFloat(effectiveLat),
-      longitude: parseFloat(effectiveLon),
-      startDate: formatISO(dateRange.from, { representation: 'date' }),
-      endDate: formatISO(dateRange.to, { representation: 'date' }),
-      radiusMeters,
-      satelliteSource,
-      ...(mode === 'polygon' && polygon ? { polygon } : {}),
-    });
+    const result = await settle(
+      startMetricsComputationAction({
+        latitude: parseFloat(effectiveLat),
+        longitude: parseFloat(effectiveLon),
+        startDate: formatISO(dateRange.from, { representation: 'date' }),
+        endDate: formatISO(dateRange.to, { representation: 'date' }),
+        radiusMeters,
+        satelliteSource,
+        ...(mode === 'polygon' && polygon ? { polygon } : {}),
+      })
+    );
 
     if (result.error || !result.data) {
       setErrorState(result.error || t('dashboard.error.compute.description'));

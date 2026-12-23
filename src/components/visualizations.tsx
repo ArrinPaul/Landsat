@@ -74,12 +74,12 @@ function combineAndSortData(
   if (!groundTruth) return [];
 
   const satelliteDataMap = new Map(
-    analysisResult.timeSeries.NDVI.map((d) => [format(new Date(d.date), 'yyyy-MM-dd'), d.value])
+    analysisResult.timeSeries.NDVI.map((d) => [d.date.slice(0, 10), d.value])
   );
 
   return groundTruth
     .map((gt) => {
-      const dateStr = format(new Date(gt.date), 'yyyy-MM-dd');
+      const dateStr = gt.date.slice(0, 10);
       const satelliteValue = satelliteDataMap.get(dateStr);
       if (satelliteValue !== undefined && satelliteValue !== null && !isNaN(gt.value)) {
         return {
@@ -163,11 +163,11 @@ export function Visualizations({
     const metricData =
       analysisResult.timeSeries[selectedMetric as keyof typeof analysisResult.timeSeries];
     const weatherMap = new Map(
-      analysisResult.historicalWeather.map((d) => [format(new Date(d.date), 'yyyy-MM-dd'), d])
+      analysisResult.historicalWeather.map((d) => [d.date.slice(0, 10), d])
     );
 
     const merged = metricData.map((metricPoint) => {
-      const dateStr = format(new Date(metricPoint.date), 'yyyy-MM-dd');
+      const dateStr = metricPoint.date.slice(0, 10);
       const weatherPoint = weatherMap.get(dateStr);
       return {
         date: metricPoint.date,

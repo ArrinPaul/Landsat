@@ -13,10 +13,11 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { generateInsightAction, generateReportAction } from '@/lib/actions';
-import { analysisToGeoJson, imageDates } from '@/lib/analysis-geometry';
+import { analysisToGeoJson, comparedPeriods } from '@/lib/analysis-geometry';
 import { generateCsv, downloadFile } from '@/lib/csv';
 import type { AnalysisResult, MetricData } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { formatArea, settle } from '@/lib/utils';
 import { Loader2, Wand2 } from 'lucide-react';
 import { useLanguage } from '@/hooks/use-language';
 
@@ -29,6 +30,11 @@ type TableRowData = {
   n: number | null;
   insight?: string;
 };
+
+function formatValue({ type }: TableRowData, value: number | null) {
+  if (value === null) return 'N/A';
+  return type === 'landcover' ? formatArea(value) : value.toFixed(4);
+}
 
 type SortKey = keyof TableRowData | '';
 type SortDirection = 'asc' | 'desc';
@@ -176,13 +182,15 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
       metric.percentageChange !== null &&
       metric.n !== null
     ) {
-      const result = await generateInsightAction({
-        metricName: metric.name,
-        firstValue: metric.firstValue,
-        lastValue: metric.lastValue,
-        percentageChange: metric.percentageChange,
-        numberOfValidPoints: metric.n,
-      });
+      const result = await settle(
+        generateInsightAction({
+          metricName: metric.name,
+          firstValue: metric.firstValue,
+          lastValue: metric.lastValue,
+          percentageChange: metric.percentageChange,
+          numberOfValidPoints: metric.n,
+        })
+      );
 
       if (result.error) {
         toast({
@@ -228,10 +236,8 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
       unit: d.type === 'landcover' ? 'km²' : d.type === 'band' ? 'reflectance' : 'index value',
     }));
 
-    const result = await generateReportAction(
-      JSON.stringify(metricsForReport, null, 2),
-      location,
-      dateRange
+    const result = await settle(
+      generateReportAction(JSON.stringify(metricsForReport, null, 2), location, dateRange)
     );
     setReportLoading(false);
     if (result.error) {
@@ -250,11 +256,11 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
   };
 
   const handleExportGeospatial = () => {
-    const { first, last } = imageDates(analysisResult);
+    const { first, last } = comparedPeriods(analysisResult);
     const geojson = analysisToGeoJson(analysisResult, {
       location,
-      firstImage: first,
-      lastImage: last,
+      startPeriod: first,
+      endPeriod: last,
       generatedAt: new Date().toISOString(),
     });
 
@@ -412,10 +418,10 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
                 <TableRow key={metric.name}>
                   <TableCell className="font-medium">{metric.name}</TableCell>
                   <TableCell className="text-right">
-                    {metric.firstValue?.toFixed(4) ?? 'N/A'}
+                    {formatValue(metric, metric.firstValue)}
                   </TableCell>
                   <TableCell className="text-right">
-                    {metric.lastValue?.toFixed(4) ?? 'N/A'}
+                    {formatValue(metric, metric.lastValue)}
                   </TableCell>
                   <TableCell
                     className={`text-right ${metric.percentageChange === null ? '' : metric.percentageChange >= 0 ? 'text-green-600' : 'text-red-600'}`}

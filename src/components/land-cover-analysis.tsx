@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import type { LandCoverAnalysis as LandCoverAnalysisType } from '@/lib/types';
 import { Bar, BarChart, CartesianGrid, Legend, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { formatArea } from '@/lib/utils';
 import { useLanguage } from '@/hooks/use-language';
 import { ImageWithLoader } from './image-with-loader';
 
@@ -82,7 +83,7 @@ export function LandCoverAnalysis({ landCover }: LandCoverAnalysisProps) {
                   return (
                     <TableRow key={row.key}>
                       <TableCell className="font-medium">{row.label}</TableCell>
-                      <TableCell className="text-right">{data.startArea.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">{formatArea(data.startArea)}</TableCell>
                       <TableCell>
                         <ChangeCell value={data.percentageChange} />
                       </TableCell>
