@@ -109,10 +109,10 @@ export function ProfileForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
-          farmSizeAcres: form.farmSizeAcres ? Number(form.farmSizeAcres) : undefined,
+          farmSizeAcres: form.farmSizeAcres ? Number(form.farmSizeAcres) : null,
           farmingExperienceYears: form.farmingExperienceYears
             ? Number(form.farmingExperienceYears)
-            : undefined,
+            : null,
         }),
       });
       if (!res.ok) {

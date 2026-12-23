@@ -1,5 +1,7 @@
 import { cookies, headers } from 'next/headers';
-import { SESSION_COOKIE, verifySession } from '@/lib/jwt';
+import { SESSION_COOKIE } from '@/lib/jwt';
+import { clientIp } from '@/lib/rate-limit';
+import { resolveSession } from '@/lib/session';
 
 export type UserRole = 'viewer' | 'analyst' | 'admin';
 
@@ -15,15 +17,14 @@ export async function getAuthContext(): Promise<AuthContext> {
   const headerStore = await headers();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
 
-  const session = token ? await verifySession(token) : null;
+  const session = await resolveSession(token);
 
   const authRequired = process.env.AUTH_REQUIRED === 'true';
   if (authRequired && !session) {
     throw new Error('Unauthorized: missing or invalid session.');
   }
 
-  const ipHeader = headerStore.get('x-forwarded-for');
-  const ip = (ipHeader || '0.0.0.0').split(',')[0]?.trim() || '0.0.0.0';
+  const ip = clientIp(headerStore);
 
   if (!session) {
     return { userId: 'anonymous', email: null, role: 'viewer', ip };

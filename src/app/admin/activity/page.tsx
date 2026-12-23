@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Activity, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { downloadFile, toCsv } from '@/lib/csv';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -66,20 +67,16 @@ export default function AdminActivityPage() {
     const rows = events.map((ev) => [
       new Date(ev.created_at).toISOString(),
       ev.event_type,
-      `"${(ev.users?.name || 'Unknown').replace(/"/g, '""')}"`,
-      `"${(ev.users?.email || '').replace(/"/g, '""')}"`,
-      ev.metadata ? `"${JSON.stringify(ev.metadata).replace(/"/g, '""')}"` : '',
+      ev.users?.name || 'Unknown',
+      ev.users?.email || '',
+      ev.metadata ? JSON.stringify(ev.metadata) : '',
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `activity_logs_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadFile(
+      toCsv([headers, ...rows]),
+      `activity_logs_${new Date().toISOString().split('T')[0]}.csv`,
+      'text/csv;charset=utf-8;'
+    );
   };
 
   return (

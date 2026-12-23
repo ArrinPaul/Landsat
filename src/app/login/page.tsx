@@ -19,6 +19,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { clearLocalUserData } from '@/lib/local-data';
 import { useToast } from '@/hooks/use-toast';
 
 const loginSchema = z.object({
@@ -63,6 +64,8 @@ function LoginForm() {
         throw new Error(data.error || 'Failed to login');
       }
 
+      // Someone else may have used this browser before.
+      clearLocalUserData();
       toast({ title: 'Welcome back', description: "You've been signed in." });
       const next = searchParams.get('next');
       const redirectTo =

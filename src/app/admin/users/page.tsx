@@ -6,6 +6,7 @@ import { Loader2, Search, ChevronLeft, ChevronRight, Settings2, Download } from 
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import { downloadFile, toCsv } from '@/lib/csv';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -200,23 +201,19 @@ export default function AdminUsersPage() {
     ];
     const rows = users.map((u) => [
       u.id,
-      `"${u.name.replace(/"/g, '""')}"`,
-      `"${u.email.replace(/"/g, '""')}"`,
+      u.name,
+      u.email,
       u.role,
       u.disabled,
       u.onboarding_completed,
       u.created_at,
       u.last_login_at || '',
     ]);
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `users_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadFile(
+      toCsv([headers, ...rows]),
+      `users_${new Date().toISOString().split('T')[0]}.csv`,
+      'text/csv;charset=utf-8;'
+    );
   };
 
   return (

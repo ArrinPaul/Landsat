@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { profileFieldsSchema } from '@/lib/account-schemas';
+import { parseBody } from '@/lib/api';
 import { getAuthContext } from '@/lib/auth';
 import {
   getOnboardingState,
@@ -8,21 +10,9 @@ import {
   upsertProfile,
 } from '@/lib/profile-store';
 
-const profileSchema = z.object({
-  phone: z.string().optional(),
-  locationState: z.string().optional(),
-  locationDistrict: z.string().optional(),
-  farmSizeAcres: z.coerce.number().positive().optional(),
-  primaryCrops: z.array(z.string()).optional(),
-  farmingExperienceYears: z.coerce.number().min(0).optional(),
-  preferredLanguage: z.string().optional(),
-  irrigationType: z.string().optional(),
-  goals: z.array(z.string()).optional(),
-});
-
 const saveSchema = z.object({
-  step: z.number().int().min(0),
-  data: profileSchema,
+  step: z.number().int().min(0).max(10),
+  data: profileFieldsSchema,
   complete: z.boolean().optional(),
 });
 
@@ -46,20 +36,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await req.json();
-  const result = saveSchema.safeParse(body);
-  if (!result.success) {
-    return NextResponse.json(
-      { error: 'Invalid input', details: result.error.flatten() },
-      { status: 400 }
-    );
-  }
-
-  const { step, data, complete } = result.data;
+  const parsed = await parseBody(req, saveSchema);
+  if ('response' in parsed) return parsed.response;
+  const { step, data, complete } = parsed.data;
 
   try {
     await upsertProfile(auth.userId, data);
-    await setOnboardingState(auth.userId, { step, completed: complete ?? false });
+    await setOnboardingState(auth.userId, {
+      step, // Only ever switched on here, so a late save cannot undo a finished setup.
+      completed: complete || undefined,
+    });
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('Onboarding save error:', err);

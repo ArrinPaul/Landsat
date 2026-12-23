@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SESSION_COOKIE, verifySession } from '@/lib/jwt';
+import { SESSION_COOKIE } from '@/lib/jwt';
+import { resolveSession } from '@/lib/session';
 
 // Every feature area requires a signed-in account: visitors must register/log in
 // before they can use the dashboard, predictive tools, or crop advisor. Only the
@@ -23,8 +24,9 @@ export async function middleware(request: NextRequest) {
   requestHeaders.delete('x-user-id');
   requestHeaders.delete('x-user-role');
 
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  const session = token ? await verifySession(token) : null;
+  // Checks the account too, so a revoked session is sent to /login instead of being
+  // bounced between /login and a dashboard whose every request fails.
+  const session = await resolveSession(request.cookies.get(SESSION_COOKIE)?.value);
 
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
   const isAdminRoute = ADMIN_PREFIXES.some((p) => pathname.startsWith(p));
@@ -48,6 +50,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  runtime: 'nodejs',
   matcher: [
     '/dashboard/:path*',
     '/predict/:path*',

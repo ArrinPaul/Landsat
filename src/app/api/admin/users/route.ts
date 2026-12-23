@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parsePage } from '@/lib/api';
 import { requireAdmin } from '@/lib/require-admin';
 import { getSupabase } from '@/lib/supabase';
 
@@ -12,7 +13,7 @@ export async function GET(req: Request) {
   const search = url.searchParams.get('search')?.trim() ?? '';
   const role = url.searchParams.get('role') ?? '';
   const onboarding = url.searchParams.get('onboarding') ?? '';
-  const page = Math.max(Number(url.searchParams.get('page') ?? '1'), 1);
+  const page = parsePage(url);
 
   const supabase = getSupabase();
   let query = supabase
