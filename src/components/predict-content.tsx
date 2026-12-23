@@ -19,7 +19,7 @@ import {
   planCropsAction,
   scheduleIrrigationAction,
   predictSoilMoistureAction,
-  predictCropYieldAction,
+  assessGrowingConditionsAction,
   analyzeDroughtAndFloodRiskAction,
   runScenarioAnalysisAction,
 } from '@/lib/actions';
@@ -28,7 +28,7 @@ import type {
   CropPlan,
   IrrigationSchedule,
   SoilMoisturePrediction,
-  CropYieldPrediction,
+  CropConditions,
   DroughtFloodRisk,
   ScenarioAnalysis,
 } from '@/lib/types';
@@ -61,7 +61,7 @@ export function PredictTabContent({ lat, lon }: PredictTabContentProps) {
   const [cropPlan, setCropPlan] = useState<CropPlan | null>(null);
   const [irrigationSchedule, setIrrigationSchedule] = useState<IrrigationSchedule | null>(null);
   const [soilMoisture, setSoilMoisture] = useState<SoilMoisturePrediction | null>(null);
-  const [cropYield, setCropYield] = useState<CropYieldPrediction | null>(null);
+  const [cropConditions, setCropConditions] = useState<CropConditions | null>(null);
   const [droughtFloodRisk, setDroughtFloodRisk] = useState<DroughtFloodRisk | null>(null);
   const [scenario, setScenario] = useState('a 2-degree temperature increase');
   const [scenarioResult, setScenarioResult] = useState<ScenarioAnalysis | null>(null);
@@ -71,7 +71,14 @@ export function PredictTabContent({ lat, lon }: PredictTabContentProps) {
   const [resultDialogOpen, setResultDialogOpen] = useState(false);
   const [currentResultType, setCurrentResultType] = useState<PredictionType | null>(null);
 
-  type PredictionType = 'weather' | 'crops' | 'irrigation' | 'soil' | 'yield' | 'risk' | 'scenario';
+  type PredictionType =
+    | 'weather'
+    | 'crops'
+    | 'irrigation'
+    | 'soil'
+    | 'conditions'
+    | 'risk'
+    | 'scenario';
 
   const handlePrediction = async (type: PredictionType) => {
     if (!lat || !lon) {
@@ -119,10 +126,10 @@ export function PredictTabContent({ lat, lon }: PredictTabContentProps) {
             success = true;
           }
           break;
-        case 'yield':
-          result = await predictCropYieldAction({ ...coords, cropType: selectedCrop });
+        case 'conditions':
+          result = await assessGrowingConditionsAction({ ...coords, cropType: selectedCrop });
           if (result.data) {
-            setCropYield(result.data);
+            setCropConditions(result.data);
             success = true;
           }
           break;
@@ -200,9 +207,9 @@ export function PredictTabContent({ lat, lon }: PredictTabContentProps) {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <BarChartBig /> {t('predict.yield.title')}
+              <BarChartBig /> {t('predict.conditions.title')}
             </CardTitle>
-            <CardDescription>{t('predict.yield.description')}</CardDescription>
+            <CardDescription>{t('predict.conditions.description')}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -218,9 +225,11 @@ export function PredictTabContent({ lat, lon }: PredictTabContentProps) {
                   ))}
                 </SelectContent>
               </Select>
-              <Button onClick={() => handlePrediction('yield')} disabled={!!isLoading}>
-                {isLoading === 'yield' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {t('predict.yield.button')}
+              <Button onClick={() => handlePrediction('conditions')} disabled={!!isLoading}>
+                {isLoading === 'conditions' ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : null}
+                {t('predict.conditions.button')}
               </Button>
             </div>
           </CardContent>
@@ -323,7 +332,7 @@ export function PredictTabContent({ lat, lon }: PredictTabContentProps) {
               cropPlan={cropPlan}
               irrigationSchedule={irrigationSchedule}
               soilMoisture={soilMoisture}
-              cropYield={cropYield}
+              cropConditions={cropConditions}
               droughtFloodRisk={droughtFloodRisk}
               scenarioResult={scenarioResult}
               t={t}

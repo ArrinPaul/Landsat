@@ -100,7 +100,6 @@ export function LandCoverAnalysis({ landCover }: LandCoverAnalysisProps) {
                   src={landCover.beforeMapUrl}
                   alt="Land cover map at the start of the period."
                 />
-                <div className="absolute inset-0 bg-gradient-to-tr from-purple-600/40 via-red-500/40 to-yellow-500/40 mix-blend-color pointer-events-none" />
               </div>
             </div>
             <div className="space-y-2">
@@ -110,7 +109,6 @@ export function LandCoverAnalysis({ landCover }: LandCoverAnalysisProps) {
                   src={landCover.afterMapUrl}
                   alt="Land cover map at the end of the period."
                 />
-                <div className="absolute inset-0 bg-gradient-to-tr from-purple-600/40 via-red-500/40 to-yellow-500/40 mix-blend-color pointer-events-none" />
               </div>
             </div>
           </div>

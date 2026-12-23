@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getSoilAndWeatherData, getSoilTypeName } from '@/services/open-meteo';
+import { getSoilAndWeatherData } from '@/services/open-meteo';
 
 const okJson = (body: unknown) =>
   Promise.resolve({
@@ -31,15 +31,6 @@ describe('getSoilAndWeatherData', () => {
     expect(calledUrl).toContain('https://api.open-meteo.com/v1/forecast');
     expect(calledUrl).not.toContain('soil-api.open-meteo.com');
     expect(data.current.soil_moisture_0_to_1cm).toBe(0.312);
-  });
-
-  it('does not fabricate a soil type Open-Meteo cannot provide', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => okJson({ current: { time: 't', interval: 900, soil_moisture_0_to_1cm: 0.3 } }))
-    );
-    const data = await getSoilAndWeatherData(20, 78);
-    expect(getSoilTypeName(data.hourly?.soil_type_0_to_10cm?.[0])).toBe('Unknown');
   });
 
   it('throws instead of returning mock values when the API is unavailable', async () => {

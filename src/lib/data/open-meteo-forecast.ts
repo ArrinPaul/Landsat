@@ -34,7 +34,7 @@ export interface ForecastResponse {
     precipitation_sum: (number | null)[];
     temperature_2m_max: (number | null)[];
     temperature_2m_min: (number | null)[];
-    evapotranspiration: (number | null)[];
+    et0_fao_evapotranspiration: (number | null)[];
   };
 }
 

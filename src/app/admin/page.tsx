@@ -2,16 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  Users,
-  UserCheck,
-  UserX,
-  ShieldCheck,
-  Loader2,
-  Activity,
-  ArrowRight,
-  Server,
-} from 'lucide-react';
+import { Users, UserCheck, UserX, ShieldCheck, Loader2, Activity, ArrowRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
@@ -77,21 +68,6 @@ export default function AdminDashboardPage() {
           Operational snapshot of accounts and onboarding.
         </p>
       </div>
-
-      <Card className="bg-primary/5 border-primary/20">
-        <CardContent className="p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Server className="h-5 w-5 text-primary" />
-            <span className="font-medium">
-              System Status: <span className="text-primary">Healthy</span>
-            </span>
-          </div>
-          <div className="flex items-center gap-4 text-sm text-muted-foreground hidden sm:flex">
-            <span>Database: ✓</span>
-            <span>API: ✓</span>
-          </div>
-        </CardContent>
-      </Card>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map(({ label, value, icon: Icon }) => (

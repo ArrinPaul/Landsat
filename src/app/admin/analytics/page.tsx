@@ -19,6 +19,7 @@ import { BrainCircuit, CloudRain, ServerCog, Loader2 } from 'lucide-react';
 export default function AdminAnalyticsPage() {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingJobs, setPendingJobs] = useState<number | null>(null);
 
   useEffect(() => {
     fetch('/api/admin/analytics')
@@ -26,6 +27,7 @@ export default function AdminAnalyticsPage() {
       .then((json) => {
         if (json.data) {
           setData(json.data);
+          setPendingJobs(json.pendingJobs);
         }
       })
       .catch(console.error)
@@ -45,7 +47,7 @@ export default function AdminAnalyticsPage() {
   const totalApiCalls = data.reduce((sum, day) => sum + (day.weatherCalls || 0), 0);
   const avgSuccessRate =
     data.length > 0
-      ? Math.round(data.reduce((sum, day) => sum + (day.successRate || 100), 0) / data.length)
+      ? Math.round(data.reduce((sum, day) => sum + (day.successRate ?? 100), 0) / data.length)
       : 100;
 
   return (
@@ -70,7 +72,7 @@ export default function AdminAnalyticsPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Open-Meteo Calls</CardTitle>
+            <CardTitle className="text-sm font-medium">Data Source Calls</CardTitle>
             <CloudRain className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -85,7 +87,7 @@ export default function AdminAnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{avgSuccessRate}%</div>
-            <p className="text-xs text-muted-foreground">Historical consistency</p>
+            <p className="text-xs text-muted-foreground">Average of the last 7 days</p>
           </CardContent>
         </Card>
         <Card>
@@ -94,7 +96,7 @@ export default function AdminAnalyticsPage() {
             <ServerCog className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">24</div>
+            <div className="text-2xl font-bold">{pendingJobs ?? '-'}</div>
             <p className="text-xs text-muted-foreground">Currently in queue</p>
           </CardContent>
         </Card>

@@ -197,7 +197,7 @@ export function CropAdvisorTabContent({ lat, lon, locationDesc }: CropAdvisorTab
                   <LandPlot /> {t('cropAdvisor.result.soilType')}
                 </CardDescription>
                 <Badge variant="outline" className="text-lg">
-                  {suggestionResult.fetchedSoilType}
+                  {suggestionResult.soilTexture ?? t('predict.result.conditions.unavailable')}
                 </Badge>
               </Card>
               <Card className="p-4">
@@ -205,7 +205,7 @@ export function CropAdvisorTabContent({ lat, lon, locationDesc }: CropAdvisorTab
                   <Droplets /> {t('cropAdvisor.result.moisture')}
                 </CardDescription>
                 <Badge variant="outline" className="text-lg">
-                  {suggestionResult.fetchedMoistureLevel}
+                  {suggestionResult.moistureLevel}
                 </Badge>
               </Card>
             </div>
@@ -213,18 +213,6 @@ export function CropAdvisorTabContent({ lat, lon, locationDesc }: CropAdvisorTab
             <div className="text-center space-y-2 pt-4">
               <p className="text-muted-foreground">{t('cropAdvisor.result.suggestedCrop')}</p>
               <h3 className="text-4xl font-bold text-primary">{suggestionResult.suggestedCrop}</h3>
-            </div>
-            <div className="text-center space-y-2">
-              <p className="text-muted-foreground">{t('cropAdvisor.result.suitability')}</p>
-              <div className="relative h-8 w-full bg-muted rounded-full overflow-hidden">
-                <div
-                  className="absolute top-0 left-0 h-full bg-green-500 rounded-full"
-                  style={{ width: `${suggestionResult.suitabilityScore}%` }}
-                />
-                <span className="absolute inset-0 flex items-center justify-center text-sm font-medium text-white mix-blend-difference">
-                  {suggestionResult.suitabilityScore}% {t('cropAdvisor.result.suitable')}
-                </span>
-              </div>
             </div>
 
             <Alert>

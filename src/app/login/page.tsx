@@ -130,12 +130,6 @@ function LoginForm() {
                       <FormItem>
                         <div className="flex items-center justify-between">
                           <FormLabel className="text-gray-300">Password</FormLabel>
-                          <Link
-                            href="#"
-                            className="text-sm text-primary hover:text-primary/80 transition-colors"
-                          >
-                            Forgot password?
-                          </Link>
                         </div>
                         <FormControl>
                           <Input

@@ -175,12 +175,16 @@ export default function LandingPage() {
 
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-4">
                   <div className="flex flex-col space-y-1">
-                    <span className="text-3xl font-bold text-primary">50+</span>
-                    <span className="text-sm text-muted-foreground font-medium">Satellites</span>
+                    <span className="text-3xl font-bold text-primary">3</span>
+                    <span className="text-sm text-muted-foreground font-medium">
+                      Satellite programmes
+                    </span>
                   </div>
                   <div className="flex flex-col space-y-1">
-                    <span className="text-3xl font-bold text-primary">99%</span>
-                    <span className="text-sm text-muted-foreground font-medium">Uptime</span>
+                    <span className="text-3xl font-bold text-primary">10 m</span>
+                    <span className="text-sm text-muted-foreground font-medium">
+                      Finest pixel size
+                    </span>
                   </div>
                   <div className="flex flex-col space-y-1">
                     <span className="text-3xl font-bold text-primary">Global</span>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import english from '@/locales/en.json';
 import { getUserPreferencesAction, saveUserPreferencesAction } from '@/lib/actions';
 
 // Define the shape of the context
@@ -44,9 +45,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
       setTranslations(response.default);
     } catch (error) {
       console.error(`Could not load translations for ${lang}`, error);
-      // Fallback to English if the selected language fails to load
-      const fallback = await import(`@/locales/en.json`);
-      setTranslations(fallback.default);
+      setTranslations(english);
     }
   }, []);
 
@@ -55,10 +54,11 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   }, [language, fetchTranslations]);
 
   const t = (key: string, options?: Record<string, string | number>): string => {
-    let translation = translations[key] || key;
+    const fallback = (english as Record<string, string>)[key];
+    let translation = translations[key] || fallback || key;
     if (options) {
       Object.keys(options).forEach((placeholder) => {
-        translation = translation.replace(`{{${placeholder}}}`, String(options[placeholder]));
+        translation = translation.replaceAll(`{${placeholder}}`, String(options[placeholder]));
       });
     }
     return translation;

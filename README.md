@@ -28,9 +28,9 @@ _Pick a place on Earth, see how it changed, and get advice you can act on._
 
 ## About
 
-Earth Insights is a web app that turns satellite imagery into answers. You choose a location, either by coordinates, by name or by drawing an area on a map. It pulls Sentinel-2, Landsat 8/9 or MODIS imagery through Google Earth Engine and computes vegetation, water, built-up and burn indices over time. It also compares land cover before and after, and explains the change in plain language with Gemini.
+Earth Insights is a web app that turns satellite imagery into answers. You choose a location, either by coordinates, by name or by drawing an area on a map. It pulls Sentinel-2, Landsat 8/9 or MODIS imagery through Google Earth Engine and computes vegetation, water, built-up and burn indices over time. It also compares land cover before and after, and explains the change in plain language with an AI model.
 
-Beyond imagery, it adds weather from Open-Meteo and AI-assisted tools for farmers and analysts: crop suggestions, irrigation scheduling, soil-moisture and yield estimates, drought and flood risk, and a spoken advisory. The interface is available in 13 languages.
+Beyond imagery, it adds weather from Open-Meteo and AI-assisted tools for farmers and analysts: crop suggestions, irrigation scheduling, growing conditions, soil moisture, and drought and flood risk. The interface is available in 13 languages.
 
 **Who it's for:** researchers and students exploring land-cover change, agronomists and farmers planning crops, and anyone who wants satellite data without writing Earth Engine code.
 
@@ -61,18 +61,18 @@ Beyond imagery, it adds weather from Open-Meteo and AI-assisted tools for farmer
 
 ## Features
 
-| Area                        | What it does                                                                                                                                                                                                       |
-| :-------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Satellite analytics**     | Time series of NDVI, NDWI, NDBI and NBR for any point or drawn polygon, with a selectable source (Sentinel-2, Landsat 8/9 or MODIS), date range and radius (10 to 2000 m). True-colour thumbnails and a timelapse. |
-| **Land-cover change**       | Area of vegetation, water, built-up and other surfaces at the start and end of the period, with absolute and percentage change and before/after maps.                                                              |
-| **AI change insights**      | Gemini explains what changed and why it may have happened, and writes a report summary.                                                                                                                            |
-| **Ground-truth comparison** | Upload your own `date,value` CSV and compare it with the satellite series in a scatter plot. Export the computed metrics as CSV. An example is in `test_ground_truth.csv`.                                         |
-| **Predict suite**           | Weather forecast, crop planning, irrigation schedule, soil moisture, crop yield, drought and flood risk, scenario analysis and satellite pass prediction.                                                          |
-| **Crop advisor**            | Crop suggestions and detailed advice on planting density, pests and fertilization, with text-to-speech playback.                                                                                                   |
-| **AI assistant**            | A floating chatbot grounded in agriculture and satellite topics.                                                                                                                                                   |
-| **Accounts**                | Registration, login, onboarding that captures farm details, profile and password management, and saved history and preferences.                                                                                    |
-| **Admin area**              | User management, activity log, analysis log and usage analytics for administrators.                                                                                                                                |
-| **13 languages**            | Assamese, Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Spanish, Tamil and Telugu, with light and dark themes.                                                                    |
+| Area                        | What it does                                                                                                                                                                                       |
+| :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Satellite analytics**     | Time series of NDVI, NDWI, NDBI and NBR for any point or drawn polygon, with a selectable source (Sentinel-2, Landsat 8/9 or MODIS), date range and radius (10 to 2000 m). True-colour thumbnails. |
+| **Land-cover change**       | Area of vegetation, water, built-up and other surfaces at the start and end of the period, with absolute and percentage change and before/after maps.                                              |
+| **AI change insights**      | An AI model explains the measured change and writes a report summary.                                                                                                                              |
+| **Ground-truth comparison** | Upload your own `date,value` CSV and compare it with the satellite series in a scatter plot. Export the computed metrics as CSV. An example is in `test_ground_truth.csv`.                         |
+| **Predict suite**           | Weather forecast, crop planning, irrigation schedule, soil moisture, growing conditions for a crop, drought and flood risk, scenario analysis and the next satellite pass.                         |
+| **Crop advisor**            | Crop suggestions and detailed advice on planting density, pests and fertilization.                                                                                                                 |
+| **AI assistant**            | A floating chatbot grounded in agriculture and satellite topics.                                                                                                                                   |
+| **Accounts**                | Registration, login, onboarding that captures farm details, profile and password management, and saved history and preferences.                                                                    |
+| **Admin area**              | User management, activity log, analysis log and usage analytics for administrators.                                                                                                                |
+| **13 languages**            | Assamese, Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Spanish, Tamil and Telugu, with light and dark themes.                                                    |
 
 ## How the analysis works
 
@@ -104,9 +104,9 @@ Landsat and MODIS use the equivalent bands for their sensors.
 3. Otherwise **built-up** if NDBI > 0.
 4. Everything else is **other**.
 
-The result is compared between the first and last image of the period. The reported confidence is the cloud-free fraction of the imagery, which is a data-quality signal and not a model score. There is no trained neural network in the live pipeline.
+The result is compared between the first and last image of the period. The cloud-free share of the imagery is shown as a data-quality signal. There is no trained neural network in the live pipeline.
 
-Gemini does not compute any numbers. It only writes explanations of the numbers the pipeline produces.
+The AI models do not compute any of these numbers. They only write explanations of the numbers the pipeline produces.
 
 The full details, including formulas, band mappings, change detection, the ground-truth matching rule and limitations, are in **[METHODOLOGY.md](./METHODOLOGY.md)**.
 
@@ -119,17 +119,17 @@ flowchart LR
     SA --> Q[In-process job queue<br/>concurrency 2]
     Q --> GEE[Google Earth Engine]
     SA --> AI[Genkit flows]
-    AI --> G[Gemini]
-    AI -.->|fallback| GR[Groq]
+    AI --> GR[Groq]
+    AI -.->|fallback| G[Gemini]
     AI -.->|fallback| HF[HuggingFace]
     SA --> OM[Open-Meteo / Nominatim]
     SA --> DB[(Supabase PostgreSQL)]
     Q --> DB
 ```
 
-- **Server Actions** in `src/lib/actions.ts` are the main API. Every action goes through one wrapper that sanitizes input, applies rate limiting, retries with backoff, redacts errors and normalizes confidence values to 0 to 1.
+- **Server Actions** in `src/lib/actions.ts` are the main API. Every action goes through one wrapper that validates and sanitizes input, requires an account (except the public chat), applies a rate limit, retries with backoff and redacts errors.
 - **Earth Engine jobs** are started and then polled by job ID, so the UI never blocks. Results are stored in the `analysis_jobs` table, with an in-memory fallback when Supabase is unavailable.
-- **Genkit flows** in `src/ai/flows/` wrap each AI feature with a Zod-typed input and output.
+- **AI flows** in `src/ai/flows/` fetch the measurements first, put them in one prompt, and send that same prompt to whichever provider answers. If a measurement cannot be fetched, the tool reports an error and never fills in a value.
 
 ## Tech stack
 
@@ -162,7 +162,7 @@ cp .env.example .env.local
 # fill in JWT_SECRET, the Supabase variables, and at least one AI key
 ```
 
-Create the database tables by running every file in `supabase/migrations/` in order (`0001` to `0006`) in the Supabase SQL editor. Then start the app:
+Create the database tables by running every file in `supabase/migrations/` in order in the Supabase SQL editor. Then start the app:
 
 ```bash
 npm run dev
@@ -315,20 +315,20 @@ LandSat/
 
 ## Deployment
 
-The app runs on Render as a Node web service: build with `npm ci --include=dev && npm run build`, start with `npm run start`. Set the variables from [Configuration](#configuration) as secrets and apply the Supabase migrations before deploying code that needs them. In Render, set auto-deploy to "After CI checks pass" so a failing `main` never ships. Because the rate limiter and job queue live in process memory, each instance has its own limits and queue.
+The app runs on Render as a Node web service: build with `npm ci --include=dev && npm run build`, start with `npm run start`. Set the variables from [Configuration](#configuration) as secrets and apply the Supabase migrations before deploying code that needs them. In Render, set auto-deploy to "After CI checks pass" so a failing `main` never ships. The job queue lives in process memory, so each instance has its own.
 
 `infra/gcp/` holds definitions for a larger batch pipeline (preprocess, train and inference Cloud Run jobs, a workflow, Pub/Sub topics, alerts and a budget). They are infrastructure definitions only, and the app does not call them today.
 
 ## Project status
 
-The app builds, type-checks, lints cleanly and passes its 21 unit and contract tests. Known gaps:
+Known gaps:
 
 - **Roles beyond `admin` are not enforced.** The permissions matrix in older versions of this README (analyst-only satellite computation and so on) was not implemented. All signed-in users can use every feature.
 - **The admin settings page is a mock.** Saving shows a toast but persists nothing.
 - **No neural-network segmentation.** Land cover uses fixed index thresholds. `artifacts/ml-phase2/` records a U-Net experiment (mIoU 0.889 on its own validation set) that the running app does not use.
 - **No R² or regression line** in the ground-truth comparison. It is a scatter plot only.
-- **The "historical baseline" is simulated.** `src/ai/tools/get-historical-baseline.ts` returns fixed NDVI and NDWI values by latitude band, and they are passed to the AI change summary as context. Treat any baseline comparison in the AI text as unreliable. See [METHODOLOGY.md](./METHODOLOGY.md#10-weather-and-context-data).
-- **In-memory rate limiting and job queue** do not coordinate across instances.
+- **No yield forecast.** That needs a model validated against real harvests. The app shows measured growing conditions instead.
+- **The job queue** lives in process memory and does not coordinate across instances.
 - **Unverified integrations.** Earth Engine, Gemini, Groq, HuggingFace and Supabase calls are not covered by automated tests.
 
 ## Troubleshooting

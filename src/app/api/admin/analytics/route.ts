@@ -12,11 +12,17 @@ export async function GET(_req: Request) {
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-  const { data: metrics, error } = await supabase
-    .from('system_metrics')
-    .select('*')
-    .gte('created_at', sevenDaysAgo.toISOString())
-    .order('created_at', { ascending: true });
+  const [{ data: metrics, error }, { count: pendingJobs }] = await Promise.all([
+    supabase
+      .from('system_metrics')
+      .select('*')
+      .gte('created_at', sevenDaysAgo.toISOString())
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('analysis_jobs')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending'),
+  ]);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to fetch system metrics' }, { status: 500 });
@@ -91,5 +97,6 @@ export async function GET(_req: Request) {
 
   return NextResponse.json({
     data: chartData,
+    pendingJobs,
   });
 }

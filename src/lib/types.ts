@@ -1,6 +1,7 @@
 import type { DateRange } from 'react-day-picker';
 import { z } from 'zod';
-import { AnalyzeChangeOutput } from '@/ai/flows/analyze-change';
+import type { PredictSoilMoistureOutput } from '@/ai/flows/predict-soil-moisture';
+import type { AnalyzeChangeOutput } from '@/ai/flows/analyze-change';
 
 export const ChatMessageSchema = z.object({
   role: z.enum(['user', 'model']),
@@ -30,12 +31,7 @@ export interface MetricData {
   groundTruth?: GroundTruthDataPoint[];
 }
 
-export interface SatellitePassData {
-  passTime: string;
-  satelliteName: string;
-  status: string;
-  speed: number;
-}
+export type { PredictSatellitePassOutput as SatellitePassData } from '@/ai/flows/predict-satellite-pass';
 
 export interface HourlyForecast {
   time: string;
@@ -93,35 +89,11 @@ export interface IrrigationSchedule {
   notes: string;
 }
 
-export interface SoilMoisturePrediction {
-  volumetricWaterContent: number;
-  summary: string;
-  confidence: number;
-}
+export type SoilMoisturePrediction = PredictSoilMoistureOutput;
 
-export interface CropYieldPrediction {
-  predictedYield: number;
-  crop: string;
-  confidence: number;
-  notes: string;
-}
+export type { CropConditions } from '@/ai/flows/assess-growing-conditions';
 
-export interface SuggestCropInput {
-  latitude: number;
-  longitude: number;
-  climateDescription: string;
-  currentCrop?: string;
-  language: string;
-}
-
-export interface SuggestCropOutput {
-  suggestedCrop: string;
-  suitabilityScore: number;
-  reasoning: string;
-  alternativeCrop?: string;
-  fetchedSoilType: string;
-  fetchedMoistureLevel: 'Dry' | 'Optimal' | 'Wet';
-}
+export type { SuggestCropOutput } from '@/ai/flows/suggest-crop';
 
 // New Types for Land Cover Analysis
 export interface LandCoverStat {
@@ -174,6 +146,8 @@ export interface HistoricalDataPoint {
 }
 
 export interface AnalysisResult {
+  latitude?: number;
+  longitude?: number;
   satelliteSource?: SatelliteSource;
   radiusMeters?: number;
   polygon?: [number, number][];
@@ -185,17 +159,8 @@ export interface AnalysisResult {
     mask: number[];
     width: number;
     height: number;
-    meanConfidence: number;
-    classConfidence: Record<string, number>;
-    postProcessing: {
-      smoothingKernel: number;
-      isolatedPixelFixes: number;
-    };
-    model: {
-      modelId: string;
-      version: string;
-      configHash: string;
-    };
+    /** Share of the images that was cloud-free, 0-1. null when the source does not report it. */
+    cloudFreeShare: number | null;
   };
   changeHeatmap?: {
     grid: number[];
@@ -204,51 +169,12 @@ export interface AnalysisResult {
   };
 }
 
-// New type for Drought & Flood Risk Analysis
-export interface DroughtFloodRisk {
-  droughtRisk: 'Low' | 'Medium' | 'High';
-  floodRisk: 'Low' | 'Medium' | 'High';
-  summary: string;
-  confidence: number;
-}
+export type { DroughtFloodRiskOutput as DroughtFloodRisk } from '@/ai/flows/analyze-drought-flood-risk';
 
-// New type for Advanced Crop Advice
-export interface AdvancedCropAdvice {
-  crop: string;
-  plantingDensity: {
-    value: number;
-    unit: string; // e.g., 'seeds/hectare'
-  };
-  pestAndDiseaseRisks: {
-    name: string;
-    description: string;
-  }[];
-  fertilizationStrategy: {
-    timing: string; // e.g., 'At planting', 'Top-dressing at 30 days'
-    recommendation: string;
-  }[];
-  notes: string;
-}
-
-// New types for Timelapse Video Generation
-export const GenerateTimelapseVideoInputSchema = z.object({
-  metricName: z.string().describe('The name of the metric being visualized, e.g., NDVI.'),
-  locationDescription: z
-    .string()
-    .describe('A description of the location, e.g., Amazon Rainforest.'),
-  startDate: z.string().describe('The start date of the time-lapse (e.g., "Jan 01, 2023").'),
-  endDate: z.string().describe('The end date of the time-lapse (e.g., "Dec 31, 2023").'),
-});
-export type GenerateTimelapseVideoInput = z.infer<typeof GenerateTimelapseVideoInputSchema>;
-
-export const GenerateTimelapseVideoOutputSchema = z.object({
-  videoDataUri: z.string().describe('The generated video as a data URI in MP4 format.'),
-});
-export type GenerateTimelapseVideoOutput = z.infer<typeof GenerateTimelapseVideoOutputSchema>;
+export type { AdvancedCropAdvice } from '@/ai/flows/get-advanced-crop-advice';
 
 // New type for Scenario Analysis
 export interface ScenarioAnalysis {
   scenario: string;
   likelyImpact: string;
-  confidence: number;
 }

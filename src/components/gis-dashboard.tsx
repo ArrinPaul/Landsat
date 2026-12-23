@@ -7,6 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { ImageWithLoader } from '@/components/image-with-loader';
 import type { AnalysisResult } from '@/lib/types';
+import { analysisToGeoJson, imageDates } from '@/lib/analysis-geometry';
 import { downloadFile } from '@/lib/csv';
 import {
   Layers,
@@ -14,7 +15,6 @@ import {
   AlertTriangle,
   Download,
   ArrowLeftRight,
-  FileJson,
   FileSpreadsheet,
 } from 'lucide-react';
 
@@ -27,90 +27,65 @@ type OverlayLayer = 'base' | 'segmentation' | 'anomaly';
 
 const CLASS_COLORS = ['#9ca3af', '#22c55e', '#ef4444', '#3b82f6'];
 
-function makeSegmentationOverlay(
-  mask: number[],
+/** Draws one coloured square per grid cell, stretched over the image. */
+function makeGridOverlay(
+  cells: number[],
   width: number,
   height: number,
-  opacity = 0.45
+  style: (value: number) => [color: string, opacity: number]
 ): string {
-  const safeWidth = Math.max(width, 1);
-  const safeHeight = Math.max(height, 1);
-  const cells = mask
-    .map((classId, idx) => {
-      const x = idx % safeWidth;
-      const y = Math.floor(idx / safeWidth);
-      const fill = CLASS_COLORS[classId] ?? CLASS_COLORS[0];
-      return `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}" fill-opacity="${opacity}" />`;
+  const rects = cells
+    .map((value, i) => {
+      const [fill, opacity] = style(value);
+      return `<rect x="${i % width}" y="${Math.floor(i / width)}" width="1" height="1" fill="${fill}" fill-opacity="${opacity}" />`;
     })
     .join('');
-
-  return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${safeWidth} ${safeHeight}" preserveAspectRatio="none">${cells}</svg>`)}`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${rects}</svg>`)}`;
 }
 
 export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProps) {
   const [overlayLayer, setOverlayLayer] = useState<OverlayLayer>('base');
   const [comparePosition, setComparePosition] = useState(50);
-  const temporalIndex = 0;
 
   const segmentation = analysisResult.segmentationInference;
   const changeHeatmap = analysisResult.changeHeatmap;
 
   const segmentationOverlay = useMemo(() => {
     if (!segmentation?.mask || !segmentation?.width || !segmentation?.height) return null;
-    return makeSegmentationOverlay(segmentation.mask, segmentation.width, segmentation.height);
+    return makeGridOverlay(
+      segmentation.mask,
+      segmentation.width,
+      segmentation.height,
+      (classId) => [CLASS_COLORS[classId] ?? CLASS_COLORS[0], 0.45]
+    );
   }, [segmentation]);
+
+  const changeOverlay = useMemo(() => {
+    if (!changeHeatmap?.width || !changeHeatmap.height) return null;
+    return makeGridOverlay(
+      changeHeatmap.grid,
+      changeHeatmap.width,
+      changeHeatmap.height,
+      (value) => ['#ef4444', value > 0.1 ? value * 0.8 : 0]
+    );
+  }, [changeHeatmap]);
 
   const anomalyGrid = changeHeatmap?.grid ?? [];
   const anomalyGridWidth = changeHeatmap?.width ?? 0;
 
-  const temporalSteps = 12;
-
-  const selectedDate = useMemo(() => {
-    if (!analysisResult.historicalWeather || analysisResult.historicalWeather.length === 0)
-      return null;
-
-    const idx = Math.min(
-      Math.floor((temporalIndex / temporalSteps) * analysisResult.historicalWeather.length),
-      analysisResult.historicalWeather.length - 1
-    );
-    return analysisResult.historicalWeather[idx]?.date || null;
-  }, [temporalIndex, analysisResult.historicalWeather]);
+  const { first: firstImage, last: lastImage } = imageDates(analysisResult);
 
   const handleExportGeoJson = () => {
-    const geoJson = {
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          geometry: {
-            type: 'Point',
-            coordinates: [0, 0], // In a real app, use actual coordinates from locationLabel
-          },
-          properties: {
-            location: locationLabel,
-            vegetationChange: analysisResult.landCover.vegetation.percentageChange,
-            waterChange: analysisResult.landCover.water.percentageChange,
-            builtUpChange: analysisResult.landCover.builtUp.percentageChange,
-            timestamp: new Date().toISOString(),
-          },
-        },
-      ],
-    };
+    const geoJson = analysisToGeoJson(analysisResult, {
+      location: locationLabel,
+      firstImage,
+      lastImage,
+      vegetationChangePct: analysisResult.landCover.vegetation.percentageChange,
+      waterChangePct: analysisResult.landCover.water.percentageChange,
+      builtUpChangePct: analysisResult.landCover.builtUp.percentageChange,
+    });
 
     downloadFile(JSON.stringify(geoJson, null, 2), 'gis-export.geojson', 'application/json');
-  };
-
-  const handleExportRasterSummary = () => {
-    const summary = {
-      layer: overlayLayer,
-      comparePosition,
-      temporalIndex,
-      selectedDate,
-      segmentationConfidence: segmentation?.meanConfidence ?? null,
-      timestamp: new Date().toISOString(),
-    };
-
-    downloadFile(JSON.stringify(summary, null, 2), 'gis-raster-summary.json', 'application/json');
   };
 
   const handleExportCsv = () => {
@@ -188,6 +163,7 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
               variant={overlayLayer === 'anomaly' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setOverlayLayer('anomaly')}
+              disabled={!changeOverlay}
               aria-pressed={overlayLayer === 'anomaly'}
               className="rounded-full"
             >
@@ -205,13 +181,13 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                 <ArrowLeftRight className="h-4 w-4" />
                 Before / After Comparison
               </h3>
-              {segmentation && (
+              {typeof segmentation?.cloudFreeShare === 'number' && (
                 <Badge
                   variant="outline"
                   className="bg-blue-500/10 text-blue-600 border-blue-200"
                   title="Share of the imagery used for this analysis that was cloud-free"
                 >
-                  Imagery confidence: {(segmentation.meanConfidence * 100).toFixed(1)}%
+                  Cloud-free imagery: {(segmentation.cloudFreeShare * 100).toFixed(0)}%
                 </Badge>
               )}
             </div>
@@ -250,8 +226,10 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                   />
                 </div>
               )}
-              {overlayLayer === 'anomaly' && (
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-red-500/30 via-orange-400/20 to-transparent mix-blend-overlay" />
+              {overlayLayer === 'anomaly' && changeOverlay && (
+                <div className="pointer-events-none absolute inset-0">
+                  <ImageWithLoader src={changeOverlay} alt="Measured change overlay" />
+                </div>
               )}
 
               {/* Slider Handle */}
@@ -278,8 +256,8 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                 aria-label="Before and after comparison slider"
               />
               <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                <span>Baseline (2020)</span>
-                <span>Current (2024)</span>
+                <span>{firstImage ?? 'First image'}</span>
+                <span>{lastImage ?? 'Last image'}</span>
               </div>
             </div>
           </div>
@@ -344,16 +322,6 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
           >
             <MapIcon className="h-4 w-4 text-blue-600" />
             GeoJSON
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportRasterSummary}
-            aria-label="Export raster summary JSON"
-            className="gap-1.5"
-          >
-            <FileJson className="h-4 w-4 text-amber-600" />
-            Raster Metadata
           </Button>
         </div>
       </CardContent>

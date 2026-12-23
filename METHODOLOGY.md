@@ -17,7 +17,7 @@ How Earth Insights turns satellite imagery into numbers: which scenes are used, 
 9. [Ground-truth comparison](#9-ground-truth-comparison)
 10. [Weather and context data](#10-weather-and-context-data)
 11. [What the AI does and does not do](#11-what-the-ai-does-and-does-not-do)
-12. [Reliability: retries and confidence](#12-reliability-retries-and-confidence)
+12. [Reliability: retries and image quality](#12-reliability-retries-and-image-quality)
 13. [Assumptions and limitations](#13-assumptions-and-limitations)
 
 ---
@@ -166,34 +166,42 @@ No correlation, $R^2$ or regression line is computed, and matching ignores the d
 ## 10. Weather and context data
 
 - **Weather history:** Open-Meteo's archive API provides daily mean temperature and daily precipitation sums for the chosen period. They are shown beside the index chart.
-- **Forecast and soil:** the Predict tools use Open-Meteo forecasts, plus its soil moisture and soil type data.
+- **Forecast and soil:** the Predict tools use Open-Meteo forecasts, plus its modelled soil moisture. Soil type comes from ISRIC SoilGrids. Annual rainfall and temperature are cross-checked against NASA POWER.
 - **Geocoding:** place names are resolved with OpenStreetMap's Nominatim.
-- **Historical baseline is simulated.** `src/ai/tools/get-historical-baseline.ts` does not query any data. It returns fixed numbers by latitude band, and a code comment says so.
+- **No historical baseline.** The change summary compares the first and last image only. It is not given a long-term average.
 
-| Latitude     | Described as      | Baseline NDVI | Baseline NDWI |
-| :----------- | :---------------- | :-----------: | :-----------: |
-| below 23.5°  | Tropical          |      0.7      |      0.1      |
-| 23.5° to 50° | Temperate         |      0.5      |     −0.1      |
-| above 50°    | Polar or subpolar |      0.2      |      0.2      |
+**Drought and flood risk** is calculated by fixed rules, with no AI, from the last 12 months of rain divided by the 1991-2020 yearly average, and the current topsoil moisture (dry below 20%, wet above 40%):
 
-These values are placeholders. They are passed to the AI change summary as context, so the generated text may describe a site as differing from a "baseline" that is not real. Treat any baseline comparison in the AI text as unreliable.
+| Rain against the average | Drought risk                         | Flood risk                           |
+| :----------------------- | :----------------------------------- | :----------------------------------- |
+| below 50%                | High if the soil is dry, else Medium | Low                                  |
+| 50% to 80%               | Low if the soil is wet, else Medium  | Low                                  |
+| 80% to 120%              | Low                                  | Low                                  |
+| 120% to 150%             | Low                                  | Medium if the soil is wet            |
+| above 150%               | Low                                  | High if the soil is wet, else Medium |
+
+Where the yearly average is below 250 mm (a desert climate), drought risk is always High. Where the last 12 months brought less than 250 mm, flood risk is always Low. The rules do not consider rivers, slope or drainage, so this is not a flood warning.
+
+**Next satellite pass** is an estimate. Landsat 8 and 9 return to the same ground track every 16 days, and each Sentinel-2 satellite every 10 days. The app takes the most recent real image of each track in the last 45 days and adds whole cycles. An orbit change or outage would make it wrong.
+
+**Growing conditions** are measurements only: temperature and rain over 180 days, soil moisture now, and soil type. There is no yield figure, because the app has no model validated against harvests.
 
 ## 11. What the AI does and does not do
 
 **It does not compute any satellite numbers.** Indices, areas, changes and the classification all come from the Earth Engine pipeline above.
 
-**It does write text** about those numbers: the change summary, the report summary and the chat replies. Crop suggestions, irrigation advice, soil-moisture and yield estimates and drought and flood risk are AI-generated from weather, soil and location inputs. They are **estimates for decision support, not measurements**, and they are not validated against ground data by this project.
+**It does write text** about those numbers: the change summary, the report summary and the chat replies. Crop suggestions, crop plans, irrigation advice and scenario analysis are also AI-generated, from measured weather and soil that is included in the prompt. They are **estimates for decision support, not measurements**, and they are not validated against ground data by this project.
 
-Inputs are sanitized before they reach a model, outputs are validated against Zod schemas, and any "confidence" field in an AI output is rescaled to the 0 to 1 range. These are formatting guarantees and not accuracy guarantees.
+Inputs are sanitized before they reach a model, and outputs are validated against Zod schemas. These are formatting guarantees and not accuracy guarantees. AI models are not asked for confidence scores, because such scores are not measured.
 
-## 12. Reliability: retries and confidence
+## 12. Reliability: retries and image quality
 
 - **Earth Engine retries:** each evaluation is retried up to 3 times with growing delays of 1.5 s, 3 s and 4.5 s. The heavy computations run as separate evaluations, so one timeout does not discard the others.
-- **Classification confidence** shown with the map is the cloud-free fraction of the scenes:
+- **Cloud-free imagery** shown with the map is the cloud-free fraction of the scenes:
 
-$$\text{confidence} = \mathrm{clamp}\!\left(1 - \frac{\overline{\text{cloud}\%}}{100},\ 0,\ 1\right)$$
+$$\text{cloud-free share} = \mathrm{clamp}\!\left(1 - \frac{\overline{\text{cloud}\%}}{100},\ 0,\ 1\right)$$
 
-where the cloud value is the mean scene-level cloud percentage over the collection. It measures **input quality**, not classifier accuracy. For MODIS, which has no cloud property here, the mean defaults to 100% and the confidence shows 0.
+where the cloud value is the mean scene-level cloud percentage over the collection. It measures **input quality**, not classifier accuracy. It is not shown for MODIS, which does not report cloud cover here.
 
 - **Job concurrency:** by default 2 Earth Engine jobs run at once per server instance (`JOB_QUEUE_CONCURRENCY`).
 
@@ -205,7 +213,6 @@ where the cloud value is the mean scene-level cloud percentage over the collecti
 - **Centre-point time series for circles.** A single pixel can be unrepresentative of a larger radius.
 - **Resolution varies a lot.** MODIS at 500 m is unsuitable for field-scale questions. Sentinel-2 at 10 m is the best default.
 - **`bestEffort` coarsening.** Large areas may be computed at a coarser scale than the native pixel size.
-- **The baseline is simulated** (§10). Do not rely on it.
-- **AI outputs are estimates.** Crop, soil-moisture, yield and risk figures are generated from limited inputs and are not calibrated for any particular field.
+- **AI outputs are estimates.** Crop and irrigation advice is generated from limited inputs and is not calibrated for any particular field.
 - **No uncertainty estimates.** The app reports point values with no confidence intervals.
 - **Not a scientific or regulatory product.** Validate results against ground observations before using them for decisions that matter.
