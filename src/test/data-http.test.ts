@@ -2,9 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataSourceError, fetchJson } from '@/lib/data/http';
 
 const okJson = (body: unknown) =>
-  Promise.resolve({ ok: true, status: 200, statusText: 'OK', json: () => Promise.resolve(body) } as Response);
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    json: () => Promise.resolve(body),
+  } as Response);
 const status = (code: number, text = 'err') =>
-  Promise.resolve({ ok: false, status: code, statusText: text, json: () => Promise.resolve({}) } as Response);
+  Promise.resolve({
+    ok: false,
+    status: code,
+    statusText: text,
+    json: () => Promise.resolve({}),
+  } as Response);
 
 const opts = { provider: 'test', endpoint: 'x', retryDelayMs: 0 };
 
@@ -43,7 +53,10 @@ describe('fetchJson', () => {
   it('does not retry a 404', async () => {
     const fetchMock = vi.fn(() => status(404, 'Not Found'));
     vi.stubGlobal('fetch', fetchMock);
-    await expect(fetchJson('https://example.test/a', opts)).rejects.toMatchObject({ status: 404, provider: 'test' });
+    await expect(fetchJson('https://example.test/a', opts)).rejects.toMatchObject({
+      status: 404,
+      provider: 'test',
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

@@ -1,5 +1,3 @@
-
-
 import { getSupabase } from '@/lib/supabase';
 
 export type UserPreferences = {
@@ -18,19 +16,20 @@ export type UserHistoryItem = {
 const PREFS_TABLE = 'user_preferences';
 const HISTORY_TABLE = 'user_history';
 
-export async function saveUserPreferences(userId: string, preferences: UserPreferences): Promise<void> {
+export async function saveUserPreferences(
+  userId: string,
+  preferences: UserPreferences
+): Promise<void> {
   const supabase = getSupabase();
-  const { error } = await supabase
-    .from(PREFS_TABLE)
-    .upsert(
-      {
-        id: userId,
-        preferences,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
-    
+  const { error } = await supabase.from(PREFS_TABLE).upsert(
+    {
+      id: userId,
+      preferences,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' }
+  );
+
   if (error) {
     console.error('Supabase save error (user_preferences):', error);
   }
@@ -53,17 +52,15 @@ export async function getUserPreferences(userId: string): Promise<UserPreference
 
 export async function appendUserHistory(userId: string, item: UserHistoryItem): Promise<void> {
   const supabase = getSupabase();
-  
-  const { error } = await supabase
-    .from(HISTORY_TABLE)
-    .insert({
-      id: item.id,
-      user_id: userId,
-      created_at: item.createdAt,
-      kind: item.kind,
-      payload: item.payload
-    });
-    
+
+  const { error } = await supabase.from(HISTORY_TABLE).insert({
+    id: item.id,
+    user_id: userId,
+    created_at: item.createdAt,
+    kind: item.kind,
+    payload: item.payload,
+  });
+
   if (error) {
     console.error('Supabase append error (user_history):', error);
   }

@@ -16,9 +16,16 @@ export async function GET() {
     { data: recentEvents },
   ] = await Promise.all([
     supabase.from('users').select('*', { count: 'exact', head: true }),
-    supabase.from('users').select('*', { count: 'exact', head: true }).eq('onboarding_completed', true),
+    supabase
+      .from('users')
+      .select('*', { count: 'exact', head: true })
+      .eq('onboarding_completed', true),
     supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'admin'),
-    supabase.from('users').select('created_at').order('created_at', { ascending: false }).limit(500),
+    supabase
+      .from('users')
+      .select('created_at')
+      .order('created_at', { ascending: false })
+      .limit(500),
     supabase
       .from('account_events')
       .select('id, event_type, metadata, created_at, users(name)')

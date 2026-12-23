@@ -7,7 +7,7 @@ export class DataSourceError extends Error {
   constructor(
     message: string,
     public readonly provider: string,
-    public readonly status?: number,
+    public readonly status?: number
   ) {
     super(message);
     this.name = 'DataSourceError';
@@ -24,7 +24,8 @@ export interface FetchJsonOptions {
 }
 
 const isRetryable = (status: number) => status === 429 || status >= 500;
-const sleep = (ms: number) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
+const sleep = (ms: number) =>
+  ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 
 /**
  * GETs a URL and parses JSON with a timeout, bounded retries and a system metric.
@@ -49,13 +50,18 @@ export async function fetchJson<T = unknown>(url: string, options: FetchJsonOpti
       });
       if (response.ok) {
         const data = (await response.json()) as T;
-        logSystemMetric({ metric_type: 'api_call', provider, is_success: true, metadata: { endpoint } });
+        logSystemMetric({
+          metric_type: 'api_call',
+          provider,
+          is_success: true,
+          metadata: { endpoint },
+        });
         return data;
       }
       lastError = new DataSourceError(
         `${provider} returned an error: ${response.status} ${response.statusText}`,
         provider,
-        response.status,
+        response.status
       );
       retryable = isRetryable(response.status);
     } catch (error: unknown) {

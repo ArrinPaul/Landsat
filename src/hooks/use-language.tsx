@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { getUserPreferencesAction, saveUserPreferencesAction } from '@/lib/actions';
@@ -57,13 +57,13 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   const t = (key: string, options?: Record<string, string | number>): string => {
     let translation = translations[key] || key;
     if (options) {
-      Object.keys(options).forEach(placeholder => {
+      Object.keys(options).forEach((placeholder) => {
         translation = translation.replace(`{{${placeholder}}}`, String(options[placeholder]));
       });
     }
     return translation;
   };
-  
+
   const handleSetLanguage = (lang: string) => {
     setLanguage(lang);
     window.localStorage.setItem('earth-insights.language', lang);

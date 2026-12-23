@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -6,26 +5,35 @@
  */
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getHistoricalPrecipitation, getSoilAndWeatherData, getMoistureLevel } from '@/services/open-meteo';
+import {
+  getHistoricalPrecipitation,
+  getSoilAndWeatherData,
+  getMoistureLevel,
+} from '@/services/open-meteo';
 
 export const getDroughtAndFloodRiskData = ai.defineTool(
   {
     name: 'getDroughtAndFloodRiskData',
-    description: 'Returns the 30-year average annual precipitation and the current soil moisture level for a specific latitude and longitude. This data is essential for assessing drought and flood risks.',
+    description:
+      'Returns the 30-year average annual precipitation and the current soil moisture level for a specific latitude and longitude. This data is essential for assessing drought and flood risks.',
     inputSchema: z.object({
       latitude: z.number().describe('The latitude of the location.'),
       longitude: z.number().describe('The longitude of the location.'),
     }),
     outputSchema: z.object({
-        averagePrecipitationMm: z.number().describe('The average annual precipitation over the last 30 years, in millimeters.'),
-        currentMoistureLevel: z.enum(['Dry', 'Optimal', 'Wet']).describe('The current soil moisture level.'),
+      averagePrecipitationMm: z
+        .number()
+        .describe('The average annual precipitation over the last 30 years, in millimeters.'),
+      currentMoistureLevel: z
+        .enum(['Dry', 'Optimal', 'Wet'])
+        .describe('The current soil moisture level.'),
     }),
   },
   async ({ latitude, longitude }) => {
     // Fetch data in parallel. Failures propagate: there is no safe default for real risk data.
     const [precipitationData, soilData] = await Promise.all([
       getHistoricalPrecipitation(latitude, longitude),
-      getSoilAndWeatherData(latitude, longitude)
+      getSoilAndWeatherData(latitude, longitude),
     ]);
 
     const moisture = getMoistureLevel(soilData.current.soil_moisture_0_to_1cm);
@@ -33,7 +41,7 @@ export const getDroughtAndFloodRiskData = ai.defineTool(
 
     return {
       averagePrecipitationMm: avgPrecipitation,
-      currentMoistureLevel: moisture as 'Dry' | 'Optimal' | 'Wet'
+      currentMoistureLevel: moisture as 'Dry' | 'Optimal' | 'Wet',
     };
   }
 );

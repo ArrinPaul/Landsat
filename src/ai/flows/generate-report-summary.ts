@@ -8,25 +8,39 @@
  * - ReportSummaryOutput - The return type for the generateReportsummary function.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
 import { executePromptWithFallback, safeParseAIJson } from '@/ai/ai-utils';
 
 const ReportSummaryInputSchema = z.object({
-  metricsData: z.string().describe('A JSON string containing the computed environmental metrics data. Should include metric name, start/end values, percentage change, and number of valid data points (n).'),
-  location: z.string().describe('The location (latitude and longitude) for which the metrics were computed.'),
-  dateRange: z.string().describe('The date range for which the metrics were computed (e.g., "January 1, 2023 - December 31, 2023").'),
+  metricsData: z
+    .string()
+    .describe(
+      'A JSON string containing the computed environmental metrics data. Should include metric name, start/end values, percentage change, and number of valid data points (n).'
+    ),
+  location: z
+    .string()
+    .describe('The location (latitude and longitude) for which the metrics were computed.'),
+  dateRange: z
+    .string()
+    .describe(
+      'The date range for which the metrics were computed (e.g., "January 1, 2023 - December 31, 2023").'
+    ),
 });
 export type ReportSummaryInput = z.infer<typeof ReportSummaryInputSchema>;
 
 const ReportSummaryOutputSchema = z.object({
-  summaryReport: z.string().describe('A comprehensive, well-structured analytical report including an executive summary, key findings, and potential implications based on the provided environmental metrics.'),
+  summaryReport: z
+    .string()
+    .describe(
+      'A comprehensive, well-structured analytical report including an executive summary, key findings, and potential implications based on the provided environmental metrics.'
+    ),
 });
 export type ReportSummaryOutput = z.infer<typeof ReportSummaryOutputSchema>;
 
 const generateReportSummaryPrompt = ai.definePrompt({
   name: 'generateReportSummaryPrompt',
-  input: {schema: ReportSummaryInputSchema},
+  input: { schema: ReportSummaryInputSchema },
   prompt: `You are an expert environmental data analyst AI. Your task is to generate a comprehensive, professional, and insightful report based on satellite data.
 
 **Analysis Context:**
@@ -49,19 +63,29 @@ The tone should be objective, scientific, and clear.
 `,
 });
 
-export async function generateReportSummary(input: ReportSummaryInput): Promise<ReportSummaryOutput> {
-    try {
-      const response = await executePromptWithFallback(generateReportSummaryPrompt, input, undefined, 'report-summary');
-      const textResponse = response.text;
-      if (!textResponse) {
-          throw new Error("The AI model did not return a summary report. Please try again.");
-      }
-      
-      const parsedJson = safeParseAIJson(textResponse, (data) => ReportSummaryOutputSchema.parse(data));
-      return parsedJson;
-
-    } catch (error) {
-      console.error('Error generating report summary:', error);
-      throw new Error(`Failed to generate report summary: ${(error as any).message || 'Unknown error'}`);
+export async function generateReportSummary(
+  input: ReportSummaryInput
+): Promise<ReportSummaryOutput> {
+  try {
+    const response = await executePromptWithFallback(
+      generateReportSummaryPrompt,
+      input,
+      undefined,
+      'report-summary'
+    );
+    const textResponse = response.text;
+    if (!textResponse) {
+      throw new Error('The AI model did not return a summary report. Please try again.');
     }
+
+    const parsedJson = safeParseAIJson(textResponse, (data) =>
+      ReportSummaryOutputSchema.parse(data)
+    );
+    return parsedJson;
+  } catch (error) {
+    console.error('Error generating report summary:', error);
+    throw new Error(
+      `Failed to generate report summary: ${(error as any).message || 'Unknown error'}`
+    );
+  }
 }

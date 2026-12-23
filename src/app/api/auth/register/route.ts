@@ -14,41 +14,39 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const result = registerSchema.safeParse(body);
-    
+
     if (!result.success) {
       return NextResponse.json({ error: 'Invalid input', details: result.error }, { status: 400 });
     }
-    
+
     const { name, email, password } = result.data;
     const supabase = getSupabase();
-    
+
     // Check if user exists
     const { data: existingUser } = await supabase
       .from('users')
       .select('id')
       .eq('email', email)
       .single();
-      
+
     if (existingUser) {
       return NextResponse.json({ error: 'User already exists' }, { status: 409 });
     }
-    
+
     // Hash password
     const passwordHash = await bcrypt.hash(password, 10);
     const userId = crypto.randomUUID();
-    
+
     // Insert user
-    const { error } = await supabase
-      .from('users')
-      .insert({
-        id: userId,
-        name,
-        email,
-        password_hash: passwordHash,
-        role: 'viewer',
-        onboarding_completed: false,
-        created_at: new Date().toISOString()
-      });
+    const { error } = await supabase.from('users').insert({
+      id: userId,
+      name,
+      email,
+      password_hash: passwordHash,
+      role: 'viewer',
+      onboarding_completed: false,
+      created_at: new Date().toISOString(),
+    });
 
     if (error) {
       console.error('Registration error:', error);
@@ -70,7 +68,6 @@ export async function POST(req: Request) {
     });
 
     return response;
-    
   } catch (err) {
     console.error('API /register error:', err);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

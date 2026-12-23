@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -23,17 +22,24 @@ const DroughtFloodRiskInputSchema = z.object({
 export type DroughtFloodRiskInput = z.infer<typeof DroughtFloodRiskInputSchema>;
 
 const DroughtFloodRiskOutputSchema = z.object({
-    droughtRisk: z.enum(['Low', 'Medium', 'High']).describe("The assessed risk level for drought."),
-    floodRisk: z.enum(['Low', 'Medium', 'High']).describe("The assessed risk level for flooding."),
-    summary: z.string().describe("A concise summary explaining the key factors influencing the risk assessment, explicitly mentioning the fetched historical precipitation and recent soil moisture data."),
-    confidence: z.number().min(0).max(1).describe("A confidence score (0-1) for the overall risk assessment."),
+  droughtRisk: z.enum(['Low', 'Medium', 'High']).describe('The assessed risk level for drought.'),
+  floodRisk: z.enum(['Low', 'Medium', 'High']).describe('The assessed risk level for flooding.'),
+  summary: z
+    .string()
+    .describe(
+      'A concise summary explaining the key factors influencing the risk assessment, explicitly mentioning the fetched historical precipitation and recent soil moisture data.'
+    ),
+  confidence: z
+    .number()
+    .min(0)
+    .max(1)
+    .describe('A confidence score (0-1) for the overall risk assessment.'),
 });
 export type DroughtFloodRiskOutput = z.infer<typeof DroughtFloodRiskOutputSchema>;
 
 const DroughtFloodSummarySchema = z.object({
   summary: z.string(),
 });
-
 
 const analyzeDroughtAndFloodRiskPrompt = ai.definePrompt({
   name: 'droughtFloodRiskPrompt',
@@ -64,39 +70,48 @@ const analyzeDroughtAndFloodRiskPrompt = ai.definePrompt({
   `,
 });
 
-export async function analyzeDroughtAndFloodRisk(input: DroughtFloodRiskInput): Promise<DroughtFloodRiskOutput> {
-    const toolData = await getDroughtAndFloodRiskData(input);
-    const modelRisk = predictDroughtFloodClassical({
-        averagePrecipitationMm: toolData.averagePrecipitationMm,
-        currentMoistureLevel: toolData.currentMoistureLevel,
-    });
+export async function analyzeDroughtAndFloodRisk(
+  input: DroughtFloodRiskInput
+): Promise<DroughtFloodRiskOutput> {
+  const toolData = await getDroughtAndFloodRiskData(input);
+  const modelRisk = predictDroughtFloodClassical({
+    averagePrecipitationMm: toolData.averagePrecipitationMm,
+    currentMoistureLevel: toolData.currentMoistureLevel,
+  });
 
-    const response = await executePromptWithFallback(analyzeDroughtAndFloodRiskPrompt, input, undefined, 'drought-flood');
-    const textResponse = response.text;
-    
-    if (!textResponse) {
-      return DroughtFloodRiskOutputSchema.parse({
-        droughtRisk: modelRisk.droughtRisk,
-        floodRisk: modelRisk.floodRisk,
-        confidence: modelRisk.confidence,
-        summary: `Deterministic assessment based on average precipitation (${toolData.averagePrecipitationMm.toFixed(0)}mm) and soil moisture (${toolData.currentMoistureLevel}).`,
-      });
-    }
-    
-    try {
-        const parsedSummary = safeParseAIJson(textResponse, (data) => DroughtFloodSummarySchema.parse(data));
-        return DroughtFloodRiskOutputSchema.parse({
-          droughtRisk: modelRisk.droughtRisk,
-          floodRisk: modelRisk.floodRisk,
-          confidence: modelRisk.confidence,
-          summary: parsedSummary.summary,
-        });
-    } catch (e) {
-        return DroughtFloodRiskOutputSchema.parse({
-          droughtRisk: modelRisk.droughtRisk,
-          floodRisk: modelRisk.floodRisk,
-          confidence: modelRisk.confidence,
-          summary: `Deterministic assessment based on average precipitation (${toolData.averagePrecipitationMm.toFixed(0)}mm) and soil moisture (${toolData.currentMoistureLevel}).`,
-        });
-    }
+  const response = await executePromptWithFallback(
+    analyzeDroughtAndFloodRiskPrompt,
+    input,
+    undefined,
+    'drought-flood'
+  );
+  const textResponse = response.text;
+
+  if (!textResponse) {
+    return DroughtFloodRiskOutputSchema.parse({
+      droughtRisk: modelRisk.droughtRisk,
+      floodRisk: modelRisk.floodRisk,
+      confidence: modelRisk.confidence,
+      summary: `Deterministic assessment based on average precipitation (${toolData.averagePrecipitationMm.toFixed(0)}mm) and soil moisture (${toolData.currentMoistureLevel}).`,
+    });
+  }
+
+  try {
+    const parsedSummary = safeParseAIJson(textResponse, (data) =>
+      DroughtFloodSummarySchema.parse(data)
+    );
+    return DroughtFloodRiskOutputSchema.parse({
+      droughtRisk: modelRisk.droughtRisk,
+      floodRisk: modelRisk.floodRisk,
+      confidence: modelRisk.confidence,
+      summary: parsedSummary.summary,
+    });
+  } catch (e) {
+    return DroughtFloodRiskOutputSchema.parse({
+      droughtRisk: modelRisk.droughtRisk,
+      floodRisk: modelRisk.floodRisk,
+      confidence: modelRisk.confidence,
+      summary: `Deterministic assessment based on average precipitation (${toolData.averagePrecipitationMm.toFixed(0)}mm) and soil moisture (${toolData.currentMoistureLevel}).`,
+    });
+  }
 }

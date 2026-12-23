@@ -42,7 +42,10 @@ export async function PATCH(req: Request) {
   const body = await req.json();
   const result = profileUpdateSchema.safeParse(body);
   if (!result.success) {
-    return NextResponse.json({ error: 'Invalid input', details: result.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Invalid input', details: result.error.flatten() },
+      { status: 400 }
+    );
   }
 
   const { name, ...profileFields } = result.data;
@@ -50,7 +53,10 @@ export async function PATCH(req: Request) {
   try {
     if (name) {
       const supabase = getSupabase();
-      const { error: nameError } = await supabase.from('users').update({ name }).eq('id', auth.userId);
+      const { error: nameError } = await supabase
+        .from('users')
+        .update({ name })
+        .eq('id', auth.userId);
       if (nameError) throw new Error(nameError.message);
     }
 

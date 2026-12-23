@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
@@ -86,14 +86,24 @@ export function PredictResultDialogContent({
           </DialogHeader>
           <div className="grid grid-cols-1 gap-4 text-center md:grid-cols-2">
             <div>
-              <h4 className="font-semibold text-muted-foreground">{t('predict.result.risk.drought')}</h4>
-              <Badge variant={getRiskBadgeVariant(droughtFloodRisk.droughtRisk)} className="mt-2 text-2xl">
+              <h4 className="font-semibold text-muted-foreground">
+                {t('predict.result.risk.drought')}
+              </h4>
+              <Badge
+                variant={getRiskBadgeVariant(droughtFloodRisk.droughtRisk)}
+                className="mt-2 text-2xl"
+              >
                 {droughtFloodRisk.droughtRisk}
               </Badge>
             </div>
             <div>
-              <h4 className="font-semibold text-muted-foreground">{t('predict.result.risk.flood')}</h4>
-              <Badge variant={getRiskBadgeVariant(droughtFloodRisk.floodRisk)} className="mt-2 text-2xl">
+              <h4 className="font-semibold text-muted-foreground">
+                {t('predict.result.risk.flood')}
+              </h4>
+              <Badge
+                variant={getRiskBadgeVariant(droughtFloodRisk.floodRisk)}
+                className="mt-2 text-2xl"
+              >
                 {droughtFloodRisk.floodRisk}
               </Badge>
             </div>
@@ -104,7 +114,9 @@ export function PredictResultDialogContent({
           </div>
           <div>
             <h4 className="font-semibold">{t('predict.result.yield.confidence')}</h4>
-            <p className="text-muted-foreground">{(droughtFloodRisk.confidence * 100).toFixed(0)}%</p>
+            <p className="text-muted-foreground">
+              {(droughtFloodRisk.confidence * 100).toFixed(0)}%
+            </p>
           </div>
         </div>
       );
@@ -178,7 +190,9 @@ export function PredictResultDialogContent({
           </DialogHeader>
           <div>
             <h4 className="font-semibold">{t('predict.result.soil.vwc')}</h4>
-            <p className="text-2xl font-bold text-primary">{soilMoisture.volumetricWaterContent.toFixed(1)}%</p>
+            <p className="text-2xl font-bold text-primary">
+              {soilMoisture.volumetricWaterContent.toFixed(1)}%
+            </p>
           </div>
           <div>
             <h4 className="font-semibold">{t('predict.result.soil.summary')}</h4>

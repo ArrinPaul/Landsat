@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getPowerDaily, parsePowerDaily } from '@/lib/data/nasa-power';
 
 const okJson = (body: unknown) =>
-  Promise.resolve({ ok: true, status: 200, statusText: 'OK', json: () => Promise.resolve(body) } as Response);
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    json: () => Promise.resolve(body),
+  } as Response);
 
 const body = {
   properties: {

@@ -19,7 +19,7 @@ export interface SystemMetricParams {
 export async function logSystemMetric(metric: SystemMetricParams) {
   try {
     const supabase = getSupabase();
-    
+
     // We do not await this heavily or throw errors, it's just telemetry.
     const { error } = await supabase.from('system_metrics').insert({
       metric_type: metric.metric_type,

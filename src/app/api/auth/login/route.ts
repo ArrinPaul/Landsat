@@ -13,14 +13,14 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const result = loginSchema.safeParse(body);
-    
+
     if (!result.success) {
       return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
     }
-    
+
     const { email, password } = result.data;
     const supabase = getSupabase();
-    
+
     // Get user
     const { data: user } = await supabase
       .from('users')
@@ -42,7 +42,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'This account has been disabled' }, { status: 403 });
     }
 
-    await supabase.from('users').update({ last_login_at: new Date().toISOString() }).eq('id', user.id);
+    await supabase
+      .from('users')
+      .update({ last_login_at: new Date().toISOString() })
+      .eq('id', user.id);
 
     const token = await signSession({ userId: user.id, email: user.email, role: user.role });
 
@@ -59,7 +62,6 @@ export async function POST(req: Request) {
     });
 
     return response;
-    
   } catch (err) {
     console.error('API /login error:', err);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

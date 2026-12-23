@@ -11,7 +11,11 @@ export interface Agreement {
  * `floor` stops a near-zero value (e.g. 0.5 C) from turning a small absolute
  * gap into a huge ratio; use a typical magnitude for the variable.
  */
-export function compareValues(a: number, b: number, options: { floor: number; tolerance?: number }): Agreement {
+export function compareValues(
+  a: number,
+  b: number,
+  options: { floor: number; tolerance?: number }
+): Agreement {
   const tolerance = options.tolerance ?? 0.25;
   const denominator = Math.max(Math.abs(a), Math.abs(b), options.floor);
   const relativeDifference = Math.abs(a - b) / denominator;

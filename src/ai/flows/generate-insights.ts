@@ -9,8 +9,8 @@
  * - GenerateDataInsightsOutput - The return type for the generateDataInsights function.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
 import { executePromptWithFallback, safeParseAIJson } from '@/ai/ai-utils';
 
 const GenerateDataInsightsInputSchema = z.object({
@@ -29,7 +29,7 @@ export type GenerateDataInsightsOutput = z.infer<typeof GenerateDataInsightsOutp
 
 const generateDataInsightsPrompt = ai.definePrompt({
   name: 'generateDataInsightsPrompt',
-  input: {schema: GenerateDataInsightsInputSchema},
+  input: { schema: GenerateDataInsightsInputSchema },
   prompt: `You are an AI assistant that analyzes environmental metrics and generates a concise, insightful, single-sentence summary.
 
   Given the following data, provide a single sentence about an interesting trend or anomaly.
@@ -45,19 +45,28 @@ const generateDataInsightsPrompt = ai.definePrompt({
   `,
 });
 
-export async function generateDataInsights(input: GenerateDataInsightsInput): Promise<GenerateDataInsightsOutput> {
-    const response = await executePromptWithFallback(generateDataInsightsPrompt, input, undefined, 'insights');
-    const textResponse = response.text;
-    
-    if (!textResponse) {
-      throw new Error('AI failed to generate an insight.');
-    }
+export async function generateDataInsights(
+  input: GenerateDataInsightsInput
+): Promise<GenerateDataInsightsOutput> {
+  const response = await executePromptWithFallback(
+    generateDataInsightsPrompt,
+    input,
+    undefined,
+    'insights'
+  );
+  const textResponse = response.text;
 
-    try {
-      const parsedJson = safeParseAIJson(textResponse, (data) => GenerateDataInsightsOutputSchema.parse(data));
-      return parsedJson;
-    } catch (e) {
-      console.error("Failed to parse JSON response from AI:", textResponse);
-      throw new Error("AI returned invalid JSON format. Please try again.");
-    }
+  if (!textResponse) {
+    throw new Error('AI failed to generate an insight.');
+  }
+
+  try {
+    const parsedJson = safeParseAIJson(textResponse, (data) =>
+      GenerateDataInsightsOutputSchema.parse(data)
+    );
+    return parsedJson;
+  } catch (e) {
+    console.error('Failed to parse JSON response from AI:', textResponse);
+    throw new Error('AI returned invalid JSON format. Please try again.');
+  }
 }

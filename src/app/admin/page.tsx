@@ -1,12 +1,21 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Users, UserCheck, UserX, ShieldCheck, Loader2, Activity, ArrowRight, Server } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
-import { Line, LineChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Users,
+  UserCheck,
+  UserX,
+  ShieldCheck,
+  Loader2,
+  Activity,
+  ArrowRight,
+  Server,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { Line, LineChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 type Stats = {
   totalUsers: number;
@@ -25,9 +34,9 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/admin/stats")
+    fetch('/api/admin/stats')
       .then(async (res) => {
-        if (!res.ok) throw new Error("Failed to load dashboard stats");
+        if (!res.ok) throw new Error('Failed to load dashboard stats');
         return res.json();
       })
       .then(setStats)
@@ -47,31 +56,35 @@ export default function AdminDashboardPage() {
     return (
       <Card>
         <CardContent className="py-10 text-center text-muted-foreground">
-          {error || "No data available."}
+          {error || 'No data available.'}
         </CardContent>
       </Card>
     );
   }
 
   const cards = [
-    { label: "Total users", value: stats.totalUsers, icon: Users },
-    { label: "New in last 7 days", value: stats.newLast7Days, icon: UserCheck },
-    { label: "Incomplete onboarding", value: stats.incompleteOnboarding, icon: UserX },
-    { label: "Admins", value: stats.adminCount, icon: ShieldCheck },
+    { label: 'Total users', value: stats.totalUsers, icon: Users },
+    { label: 'New in last 7 days', value: stats.newLast7Days, icon: UserCheck },
+    { label: 'Incomplete onboarding', value: stats.incompleteOnboarding, icon: UserX },
+    { label: 'Admins', value: stats.adminCount, icon: ShieldCheck },
   ];
 
   return (
     <div className="space-y-6 max-w-6xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
-        <p className="text-muted-foreground text-sm">Operational snapshot of accounts and onboarding.</p>
+        <p className="text-muted-foreground text-sm">
+          Operational snapshot of accounts and onboarding.
+        </p>
       </div>
 
       <Card className="bg-primary/5 border-primary/20">
         <CardContent className="p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Server className="h-5 w-5 text-primary" />
-            <span className="font-medium">System Status: <span className="text-primary">Healthy</span></span>
+            <span className="font-medium">
+              System Status: <span className="text-primary">Healthy</span>
+            </span>
           </div>
           <div className="flex items-center gap-4 text-sm text-muted-foreground hidden sm:flex">
             <span>Database: ✓</span>
@@ -100,8 +113,8 @@ export default function AdminDashboardPage() {
         <CardHeader>
           <CardTitle>Onboarding completion</CardTitle>
           <CardDescription>
-            {stats.onboardedUsers} of {stats.totalUsers} users ({stats.onboardingCompletionRate}%) have finished
-            onboarding.
+            {stats.onboardedUsers} of {stats.totalUsers} users ({stats.onboardingCompletionRate}%)
+            have finished onboarding.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -125,7 +138,10 @@ export default function AdminDashboardPage() {
               No registrations in this window yet.
             </p>
           ) : (
-            <ChartContainer config={{ count: { label: "Registrations", color: "hsl(var(--primary))" } }} className="h-64 w-full">
+            <ChartContainer
+              config={{ count: { label: 'Registrations', color: 'hsl(var(--primary))' } }}
+              className="h-64 w-full"
+            >
               <LineChart data={stats.registrationsByDay}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis
@@ -135,9 +151,21 @@ export default function AdminDashboardPage() {
                   tickFormatter={(v) => v.slice(5)}
                   fontSize={12}
                 />
-                <YAxis tickLine={false} axisLine={false} allowDecimals={false} fontSize={12} width={24} />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                  fontSize={12}
+                  width={24}
+                />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <Line type="monotone" dataKey="count" stroke="var(--color-count)" strokeWidth={2} dot={false} />
+                <Line
+                  type="monotone"
+                  dataKey="count"
+                  stroke="var(--color-count)"
+                  strokeWidth={2}
+                  dot={false}
+                />
               </LineChart>
             </ChartContainer>
           )}
@@ -158,7 +186,11 @@ export default function AdminDashboardPage() {
                 <ArrowRight className="h-4 w-4 ml-auto" />
               </Link>
             </Button>
-            <Button variant="outline" className="w-full justify-start" onClick={() => window.location.reload()}>
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              onClick={() => window.location.reload()}
+            >
               <Loader2 className="h-4 w-4 mr-2" />
               Refresh Data
               <ArrowRight className="h-4 w-4 ml-auto" />

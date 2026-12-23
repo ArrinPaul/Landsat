@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSoilAndWeatherData, getSoilTypeName } from '@/services/open-meteo';
 
 const okJson = (body: unknown) =>
-  Promise.resolve({ ok: true, status: 200, statusText: 'OK', json: () => Promise.resolve(body) } as Response);
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    json: () => Promise.resolve(body),
+  } as Response);
 
 describe('getSoilAndWeatherData', () => {
   afterEach(() => {
@@ -38,12 +43,18 @@ describe('getSoilAndWeatherData', () => {
   });
 
   it('throws instead of returning mock values when the API is unavailable', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('network down'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('network down')))
+    );
     await expect(getSoilAndWeatherData(20, 78)).rejects.toThrow(/soil moisture/i);
   });
 
   it('throws when the response has no soil moisture value', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => okJson({ current: { time: 't', interval: 900 } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => okJson({ current: { time: 't', interval: 900 } }))
+    );
     await expect(getSoilAndWeatherData(20, 78)).rejects.toThrow(/soil moisture/i);
   });
 });

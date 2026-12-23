@@ -1,17 +1,16 @@
+'use client';
 
-"use client";
-
-import React, { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, FeatureGroup, useMap } from "react-leaflet";
-import { EditControl } from "react-leaflet-draw";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
-import "leaflet-draw/dist/leaflet.draw.css";
+import React, { useEffect, useRef } from 'react';
+import { MapContainer, TileLayer, FeatureGroup, useMap } from 'react-leaflet';
+import { EditControl } from 'react-leaflet-draw';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import 'leaflet-draw/dist/leaflet.draw.css';
 
 // Next.js bundles Leaflet's default marker icon assets under paths the library can't resolve at
 // runtime; not used for polygon drawing, but leaflet-draw references the default icon class, so
 // this avoids broken-icon requests. Point it at Leaflet's own CDN-hosted assets instead.
-const DEFAULT_ICON_BASE = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/";
+const DEFAULT_ICON_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/';
 // @ts-expect-error - _getIconUrl exists at runtime but isn't in the public Icon.Default type.
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -65,7 +64,12 @@ function layerToRing(layer: any): [number, number][] {
   return ring;
 }
 
-export default function BoundaryMap({ center, initialPolygon, onPolygonChange, flyTo }: BoundaryMapProps) {
+export default function BoundaryMap({
+  center,
+  initialPolygon,
+  onPolygonChange,
+  flyTo,
+}: BoundaryMapProps) {
   const featureGroupRef = useRef<L.FeatureGroup>(null);
 
   // Draw the restored polygon (from history) once, on mount.
@@ -103,7 +107,12 @@ export default function BoundaryMap({ center, initialPolygon, onPolygonChange, f
 
   return (
     <div className="h-[400px] w-full rounded-lg overflow-hidden border">
-      <MapContainer center={center} zoom={13} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
+      <MapContainer
+        center={center}
+        zoom={13}
+        scrollWheelZoom
+        style={{ height: '100%', width: '100%' }}
+      >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -119,7 +128,7 @@ export default function BoundaryMap({ center, initialPolygon, onPolygonChange, f
               polygon: {
                 allowIntersection: false,
                 showArea: true,
-                shapeOptions: { color: "#22c55e" },
+                shapeOptions: { color: '#22c55e' },
               },
               polyline: false,
               rectangle: false,

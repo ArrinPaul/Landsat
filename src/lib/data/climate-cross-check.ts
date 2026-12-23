@@ -22,7 +22,8 @@ interface SourceStat {
   reason?: string;
 }
 
-const valid = (series: (number | null)[]) => series.filter((v): v is number => typeof v === 'number');
+const valid = (series: (number | null)[]) =>
+  series.filter((v): v is number => typeof v === 'number');
 
 function stat(series: (number | null)[] | undefined, kind: 'mean' | 'sum'): SourceStat {
   const values = valid(series ?? []);
@@ -35,7 +36,8 @@ function stat(series: (number | null)[] | undefined, kind: 'mean' | 'sum'): Sour
 
 const iso = (d: Date) => d.toISOString().split('T')[0];
 
-const errorMessage = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+const errorMessage = (reason: unknown) =>
+  reason instanceof Error ? reason.message : String(reason);
 
 interface CombineInit {
   label: string;
@@ -52,7 +54,7 @@ function combine(om: SourceStat, power: SourceStat, init: CombineInit): Measured
     if (agreement.flagged) {
       const pct = (agreement.relativeDifference * 100).toFixed(0);
       notes.push(
-        `${label}: ${OPEN_METEO} (${om.value.toFixed(1)}) and ${NASA_POWER} (${power.value.toFixed(1)}) differ by ${pct}%`,
+        `${label}: ${OPEN_METEO} (${om.value.toFixed(1)}) and ${NASA_POWER} (${power.value.toFixed(1)}) differ by ${pct}%`
       );
     }
     return measured((om.value + power.value) / 2, {
@@ -71,13 +73,25 @@ function combine(om: SourceStat, power: SourceStat, init: CombineInit): Measured
         : null;
   if (only) {
     notes.push(`${label}: single source (${only.source}), not cross-checked`);
-    return measured(only.value, { unit, source: only.source, observedAt, quality: SINGLE_SOURCE_QUALITY });
+    return measured(only.value, {
+      unit,
+      source: only.source,
+      observedAt,
+      quality: SINGLE_SOURCE_QUALITY,
+    });
   }
 
-  const reason = [om.reason && `${OPEN_METEO}: ${om.reason}`, power.reason && `${NASA_POWER}: ${power.reason}`]
+  const reason = [
+    om.reason && `${OPEN_METEO}: ${om.reason}`,
+    power.reason && `${NASA_POWER}: ${power.reason}`,
+  ]
     .filter(Boolean)
     .join('; ');
-  return unavailable({ unit, source: `${OPEN_METEO} + ${NASA_POWER}`, reason: reason || 'no data returned' });
+  return unavailable({
+    unit,
+    source: `${OPEN_METEO} + ${NASA_POWER}`,
+    reason: reason || 'no data returned',
+  });
 }
 
 /**
@@ -88,7 +102,7 @@ function combine(om: SourceStat, power: SourceStat, init: CombineInit): Measured
 export async function getCrossCheckedClimate(
   latitude: number,
   longitude: number,
-  now: Date = new Date(),
+  now: Date = new Date()
 ): Promise<CrossCheckedClimate> {
   const end = new Date(now.getTime() - 7 * 86_400_000);
   const start = new Date(end.getTime() - 364 * 86_400_000);
@@ -100,21 +114,55 @@ export async function getCrossCheckedClimate(
     getPowerDaily(latitude, longitude, startDate, endDate),
   ]);
 
-  const omFailed: SourceStat = omResult.status === 'rejected' ? { value: null, reason: errorMessage(omResult.reason) } : { value: null };
+  const omFailed: SourceStat =
+    omResult.status === 'rejected'
+      ? { value: null, reason: errorMessage(omResult.reason) }
+      : { value: null };
   const powerFailed: SourceStat =
-    powerResult.status === 'rejected' ? { value: null, reason: errorMessage(powerResult.reason) } : { value: null };
+    powerResult.status === 'rejected'
+      ? { value: null, reason: errorMessage(powerResult.reason) }
+      : { value: null };
 
-  const omTemp = omResult.status === 'fulfilled' ? stat(omResult.value.daily.temperature_2m_mean, 'mean') : omFailed;
-  const omPrecip = omResult.status === 'fulfilled' ? stat(omResult.value.daily.precipitation_sum, 'sum') : omFailed;
-  const powerTemp = powerResult.status === 'fulfilled' ? stat(powerResult.value.temperatureC, 'mean') : powerFailed;
-  const powerPrecip = powerResult.status === 'fulfilled' ? stat(powerResult.value.precipitationMm, 'sum') : powerFailed;
-  const powerSolar = powerResult.status === 'fulfilled' ? stat(powerResult.value.solarMjM2, 'mean') : powerFailed;
+  const omTemp =
+    omResult.status === 'fulfilled'
+      ? stat(omResult.value.daily.temperature_2m_mean, 'mean')
+      : omFailed;
+  const omPrecip =
+    omResult.status === 'fulfilled'
+      ? stat(omResult.value.daily.precipitation_sum, 'sum')
+      : omFailed;
+  const powerTemp =
+    powerResult.status === 'fulfilled' ? stat(powerResult.value.temperatureC, 'mean') : powerFailed;
+  const powerPrecip =
+    powerResult.status === 'fulfilled'
+      ? stat(powerResult.value.precipitationMm, 'sum')
+      : powerFailed;
+  const powerSolar =
+    powerResult.status === 'fulfilled' ? stat(powerResult.value.solarMjM2, 'mean') : powerFailed;
 
   const notes: string[] = [];
   return {
-    temperatureC: combine(omTemp, powerTemp, { label: 'temperature', unit: 'C', floor: 10, observedAt: endDate, notes }),
-    precipitationMm: combine(omPrecip, powerPrecip, { label: 'precipitation', unit: 'mm/year', floor: 100, observedAt: endDate, notes }),
-    solarMjM2: combine({ value: null }, powerSolar, { label: 'solar radiation', unit: 'MJ/m2/day', floor: 5, observedAt: endDate, notes }),
+    temperatureC: combine(omTemp, powerTemp, {
+      label: 'temperature',
+      unit: 'C',
+      floor: 10,
+      observedAt: endDate,
+      notes,
+    }),
+    precipitationMm: combine(omPrecip, powerPrecip, {
+      label: 'precipitation',
+      unit: 'mm/year',
+      floor: 100,
+      observedAt: endDate,
+      notes,
+    }),
+    solarMjM2: combine({ value: null }, powerSolar, {
+      label: 'solar radiation',
+      unit: 'MJ/m2/day',
+      floor: 5,
+      observedAt: endDate,
+      notes,
+    }),
     notes,
   };
 }
@@ -122,7 +170,9 @@ export async function getCrossCheckedClimate(
 /** One short paragraph for LLM prompts: sources, quality and any disagreement. */
 export function describeClimateQuality(climate: CrossCheckedClimate): string {
   const part = (label: string, m: Measured<number>) =>
-    isAvailable(m) ? `${label} from ${m.source} (quality ${(m.quality * 100).toFixed(0)}%)` : `${label} unavailable`;
+    isAvailable(m)
+      ? `${label} from ${m.source} (quality ${(m.quality * 100).toFixed(0)}%)`
+      : `${label} unavailable`;
   const lines = [
     `Data sources: ${part('temperature', climate.temperatureC)}; ${part('precipitation', climate.precipitationMm)}.`,
   ];

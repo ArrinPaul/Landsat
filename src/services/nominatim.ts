@@ -1,4 +1,3 @@
-
 /**
  * @fileOverview A service to geocode place names using OpenStreetMap's free Nominatim API.
  */
@@ -51,7 +50,12 @@ export async function geocodePlace(query: string): Promise<GeocodeResult[]> {
     }
     const data = (await response.json()) as NominatimResponseItem[];
 
-    logSystemMetric({ metric_type: 'api_call', provider: 'nominatim', is_success: true, metadata: { endpoint: 'search' } });
+    logSystemMetric({
+      metric_type: 'api_call',
+      provider: 'nominatim',
+      is_success: true,
+      metadata: { endpoint: 'search' },
+    });
 
     return data.map((item) => ({
       displayName: item.display_name,
@@ -70,7 +74,15 @@ export async function geocodePlace(query: string): Promise<GeocodeResult[]> {
       scope: 'services.nominatim',
       error: redactSensitive(message),
     });
-    logSystemMetric({ metric_type: 'api_call', provider: 'nominatim', is_success: false, error_message: message, metadata: { endpoint: 'search' } });
-    throw new Error('Could not search for that location. Please try again or enter coordinates manually.');
+    logSystemMetric({
+      metric_type: 'api_call',
+      provider: 'nominatim',
+      is_success: false,
+      error_message: message,
+      metadata: { endpoint: 'search' },
+    });
+    throw new Error(
+      'Could not search for that location. Please try again or enter coordinates manually.'
+    );
   }
 }

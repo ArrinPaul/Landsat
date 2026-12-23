@@ -14,13 +14,15 @@ export interface PowerDaily {
 
 type Series = Record<string, unknown>;
 
-const toIsoDate = (compact: string) => `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`;
+const toIsoDate = (compact: string) =>
+  `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`;
 const toCompact = (iso: string) => iso.replaceAll('-', '');
 const clean = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value !== FILL_VALUE ? value : null;
 
 export function parsePowerDaily(body: unknown): PowerDaily {
-  const parameter = (body as { properties?: { parameter?: Record<string, Series> } } | null)?.properties?.parameter;
+  const parameter = (body as { properties?: { parameter?: Record<string, Series> } } | null)
+    ?.properties?.parameter;
   const temperature = parameter?.T2M;
   if (!temperature || typeof temperature !== 'object') {
     throw new Error('NASA POWER response contained no temperature series');
@@ -46,7 +48,7 @@ export async function getPowerDaily(
   latitude: number,
   longitude: number,
   startDate: string,
-  endDate: string,
+  endDate: string
 ): Promise<PowerDaily> {
   const params = new URLSearchParams({
     parameters: 'T2M,PRECTOTCORR,ALLSKY_SFC_SW_DWN',

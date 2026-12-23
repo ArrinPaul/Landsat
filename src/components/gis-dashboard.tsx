@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,7 +8,15 @@ import { Badge } from '@/components/ui/badge';
 import { ImageWithLoader } from '@/components/image-with-loader';
 import type { AnalysisResult } from '@/lib/types';
 import { downloadFile } from '@/lib/csv';
-import { Layers, Map as MapIcon, AlertTriangle, Download, ArrowLeftRight, FileJson, FileSpreadsheet } from 'lucide-react';
+import {
+  Layers,
+  Map as MapIcon,
+  AlertTriangle,
+  Download,
+  ArrowLeftRight,
+  FileJson,
+  FileSpreadsheet,
+} from 'lucide-react';
 
 interface GISDashboardProps {
   analysisResult: AnalysisResult;
@@ -19,7 +27,12 @@ type OverlayLayer = 'base' | 'segmentation' | 'anomaly';
 
 const CLASS_COLORS = ['#9ca3af', '#22c55e', '#ef4444', '#3b82f6'];
 
-function makeSegmentationOverlay(mask: number[], width: number, height: number, opacity = 0.45): string {
+function makeSegmentationOverlay(
+  mask: number[],
+  width: number,
+  height: number,
+  opacity = 0.45
+): string {
   const safeWidth = Math.max(width, 1);
   const safeHeight = Math.max(height, 1);
   const cells = mask
@@ -51,10 +64,11 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
   const anomalyGridWidth = changeHeatmap?.width ?? 0;
 
   const temporalSteps = 12;
-  
+
   const selectedDate = useMemo(() => {
-    if (!analysisResult.historicalWeather || analysisResult.historicalWeather.length === 0) return null;
-    
+    if (!analysisResult.historicalWeather || analysisResult.historicalWeather.length === 0)
+      return null;
+
     const idx = Math.min(
       Math.floor((temporalIndex / temporalSteps) * analysisResult.historicalWeather.length),
       analysisResult.historicalWeather.length - 1
@@ -77,10 +91,10 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
             vegetationChange: analysisResult.landCover.vegetation.percentageChange,
             waterChange: analysisResult.landCover.water.percentageChange,
             builtUpChange: analysisResult.landCover.builtUp.percentageChange,
-            timestamp: new Date().toISOString()
-          }
-        }
-      ]
+            timestamp: new Date().toISOString(),
+          },
+        },
+      ],
     };
 
     downloadFile(JSON.stringify(geoJson, null, 2), 'gis-export.geojson', 'application/json');
@@ -102,10 +116,30 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
   const handleExportCsv = () => {
     const rows = [
       ['class', 'startArea', 'endArea', 'percentageChange'],
-      ['vegetation', String(analysisResult.landCover.vegetation.startArea), String(analysisResult.landCover.vegetation.endArea), String(analysisResult.landCover.vegetation.percentageChange)],
-      ['water', String(analysisResult.landCover.water.startArea), String(analysisResult.landCover.water.endArea), String(analysisResult.landCover.water.percentageChange)],
-      ['builtUp', String(analysisResult.landCover.builtUp.startArea), String(analysisResult.landCover.builtUp.endArea), String(analysisResult.landCover.builtUp.percentageChange)],
-      ['other', String(analysisResult.landCover.other.startArea), String(analysisResult.landCover.other.endArea), String(analysisResult.landCover.other.percentageChange)],
+      [
+        'vegetation',
+        String(analysisResult.landCover.vegetation.startArea),
+        String(analysisResult.landCover.vegetation.endArea),
+        String(analysisResult.landCover.vegetation.percentageChange),
+      ],
+      [
+        'water',
+        String(analysisResult.landCover.water.startArea),
+        String(analysisResult.landCover.water.endArea),
+        String(analysisResult.landCover.water.percentageChange),
+      ],
+      [
+        'builtUp',
+        String(analysisResult.landCover.builtUp.startArea),
+        String(analysisResult.landCover.builtUp.endArea),
+        String(analysisResult.landCover.builtUp.percentageChange),
+      ],
+      [
+        'other',
+        String(analysisResult.landCover.other.startArea),
+        String(analysisResult.landCover.other.endArea),
+        String(analysisResult.landCover.other.percentageChange),
+      ],
     ];
 
     downloadFile(rows.map((row) => row.join(',')).join('\n'), 'gis-summary.csv', 'text/csv');
@@ -119,7 +153,8 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
           <CardTitle className="text-xl">GIS Spatial Explorer</CardTitle>
         </div>
         <CardDescription className="text-sm mt-1">
-          Interactive region-level spatial comparison. Visualize segmentation overlays, inspect temporal changes, and analyze anomaly heatmaps.
+          Interactive region-level spatial comparison. Visualize segmentation overlays, inspect
+          temporal changes, and analyze anomaly heatmaps.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-8 pt-6">
@@ -130,10 +165,10 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
             <span>Active Layer Overlay:</span>
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Overlay layers">
-            <Button 
-              variant={overlayLayer === 'base' ? 'default' : 'outline'} 
+            <Button
+              variant={overlayLayer === 'base' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setOverlayLayer('base')} 
+              onClick={() => setOverlayLayer('base')}
               aria-pressed={overlayLayer === 'base'}
               className="rounded-full"
             >
@@ -149,10 +184,10 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
             >
               Land Classification
             </Button>
-            <Button 
-              variant={overlayLayer === 'anomaly' ? 'default' : 'outline'} 
+            <Button
+              variant={overlayLayer === 'anomaly' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setOverlayLayer('anomaly')} 
+              onClick={() => setOverlayLayer('anomaly')}
               aria-pressed={overlayLayer === 'anomaly'}
               className="rounded-full"
             >
@@ -180,26 +215,39 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                 </Badge>
               )}
             </div>
-            
-            <div className="relative aspect-video overflow-hidden rounded-xl border-2 border-muted shadow-inner group" aria-label="Before and after map comparison">
+
+            <div
+              className="relative aspect-video overflow-hidden rounded-xl border-2 border-muted shadow-inner group"
+              aria-label="Before and after map comparison"
+            >
               {/* Baseline Image */}
               <div className="absolute inset-0">
-                <ImageWithLoader src={analysisResult.landCover.beforeMapUrl} alt="Baseline land cover map" />
+                <ImageWithLoader
+                  src={analysisResult.landCover.beforeMapUrl}
+                  alt="Baseline land cover map"
+                />
               </div>
-              
+
               {/* Current Image (Clipped) */}
               <div
                 className="absolute inset-0 overflow-hidden"
                 style={{ clipPath: `inset(0 0 0 ${comparePosition}%)` }}
                 aria-hidden="true"
               >
-                <ImageWithLoader src={analysisResult.landCover.afterMapUrl} alt="Current land cover map" />
+                <ImageWithLoader
+                  src={analysisResult.landCover.afterMapUrl}
+                  alt="Current land cover map"
+                />
               </div>
 
               {/* Overlays */}
               {overlayLayer === 'segmentation' && segmentationOverlay && (
                 <div className="pointer-events-none absolute inset-0">
-                  <ImageWithLoader src={segmentationOverlay} alt="Segmentation overlay layer" className="mix-blend-multiply opacity-80" />
+                  <ImageWithLoader
+                    src={segmentationOverlay}
+                    alt="Segmentation overlay layer"
+                    className="mix-blend-multiply opacity-80"
+                  />
                 </div>
               )}
               {overlayLayer === 'anomaly' && (
@@ -207,9 +255,9 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
               )}
 
               {/* Slider Handle */}
-              <div 
+              <div
                 className="absolute inset-y-0 flex items-center justify-center cursor-ew-resize hover:bg-white/10 transition-colors"
-                style={{ left: `calc(${comparePosition}% - 2px)`, width: '4px' }} 
+                style={{ left: `calc(${comparePosition}% - 2px)`, width: '4px' }}
                 aria-hidden="true"
               >
                 <div className="h-full w-[2px] bg-white shadow-[0_0_4px_rgba(0,0,0,0.5)]" />
@@ -238,7 +286,7 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
 
           {/* Temporal Inspector */}
           <div className="space-y-4">
-             <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                 Change Intensity Map
               </h3>
@@ -257,7 +305,7 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                       key={`cell-${index}`}
                       className="aspect-square rounded-[2px] transition-colors duration-300"
                       style={{
-                        backgroundColor: value > 0.1 ? `rgba(239, 68, 68, ${value})` : '#f3f4f6'
+                        backgroundColor: value > 0.1 ? `rgba(239, 68, 68, ${value})` : '#f3f4f6',
                       }}
                       title={`Relative change intensity ${(value * 100).toFixed(1)}%`}
                     />
@@ -277,15 +325,33 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
           <span className="text-sm font-medium text-muted-foreground mr-2 flex items-center gap-1.5">
             <Download className="h-4 w-4" /> Export Data:
           </span>
-          <Button variant="outline" size="sm" onClick={handleExportCsv} aria-label="Export GIS summary as CSV" className="gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            aria-label="Export GIS summary as CSV"
+            className="gap-1.5"
+          >
             <FileSpreadsheet className="h-4 w-4 text-green-600" />
             CSV Summary
           </Button>
-          <Button variant="outline" size="sm" onClick={handleExportGeoJson} aria-label="Export geospatial artifact as GeoJSON" className="gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportGeoJson}
+            aria-label="Export geospatial artifact as GeoJSON"
+            className="gap-1.5"
+          >
             <MapIcon className="h-4 w-4 text-blue-600" />
             GeoJSON
           </Button>
-          <Button variant="outline" size="sm" onClick={handleExportRasterSummary} aria-label="Export raster summary JSON" className="gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportRasterSummary}
+            aria-label="Export raster summary JSON"
+            className="gap-1.5"
+          >
             <FileJson className="h-4 w-4 text-amber-600" />
             Raster Metadata
           </Button>

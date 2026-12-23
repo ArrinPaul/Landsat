@@ -1,15 +1,24 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { LayoutDashboard, Users, Globe2, ArrowLeft, Activity, Settings, BarChart3, ServerCog } from "lucide-react";
-import { getAuthContext } from "@/lib/auth";
-import { ThemeToggle } from "@/components/theme-toggle";
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import {
+  LayoutDashboard,
+  Users,
+  Globe2,
+  ArrowLeft,
+  Activity,
+  Settings,
+  BarChart3,
+  ServerCog,
+} from 'lucide-react';
+import { getAuthContext } from '@/lib/auth';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // Defense in depth: middleware already blocks non-admins from /admin/*,
   // but every server entry point re-checks so this never depends on one gate alone.
   const auth = await getAuthContext();
-  if (auth.role !== "admin") {
-    redirect("/dashboard");
+  if (auth.role !== 'admin') {
+    redirect('/dashboard');
   }
 
   return (

@@ -8,7 +8,12 @@ import {
 } from '@/lib/data/soilgrids';
 
 const okJson = (body: unknown) =>
-  Promise.resolve({ ok: true, status: 200, statusText: 'OK', json: () => Promise.resolve(body) } as Response);
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    json: () => Promise.resolve(body),
+  } as Response);
 
 const layer = (name: string, mean: number | null, dFactor = 10) => ({
   name,
@@ -19,7 +24,13 @@ const layer = (name: string, mean: number | null, dFactor = 10) => ({
 // Real values returned for lat 20.5, lon 78.9 (central India)
 const REAL_BODY = {
   properties: {
-    layers: [layer('clay', 424), layer('phh2o', 72), layer('sand', 247), layer('silt', 329), layer('soc', 154)],
+    layers: [
+      layer('clay', 424),
+      layer('phh2o', 72),
+      layer('sand', 247),
+      layer('silt', 329),
+      layer('soc', 154),
+    ],
   },
 };
 
@@ -55,14 +66,22 @@ describe('parseSoilGrids', () => {
   });
 
   it('returns null when texture components are missing (ocean or urban point)', () => {
-    const body = { properties: { layers: [layer('clay', null), layer('sand', null), layer('silt', null)] } };
+    const body = {
+      properties: { layers: [layer('clay', null), layer('sand', null), layer('silt', null)] },
+    };
     expect(parseSoilGrids(body)).toBeNull();
     expect(parseSoilGrids({})).toBeNull();
   });
 
   it('keeps texture when only pH and carbon are missing', () => {
-    const body = { properties: { layers: [layer('clay', 200), layer('sand', 400), layer('silt', 400)] } };
-    expect(parseSoilGrids(body)).toMatchObject({ phH2o: null, organicCarbonGkg: null, texture: 'Loam' });
+    const body = {
+      properties: { layers: [layer('clay', 200), layer('sand', 400), layer('silt', 400)] },
+    };
+    expect(parseSoilGrids(body)).toMatchObject({
+      phH2o: null,
+      organicCarbonGkg: null,
+      texture: 'Loam',
+    });
   });
 });
 
@@ -70,7 +89,10 @@ describe('getSoilTexture', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('returns a measured value with source and quality', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => okJson(REAL_BODY)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => okJson(REAL_BODY))
+    );
     const m = await getSoilTexture(20.5, 78.9, emptyStore());
     expect(m.status).toBe('measured');
     expect(m.source).toMatch(/SoilGrids/);
@@ -78,7 +100,10 @@ describe('getSoilTexture', () => {
   });
 
   it('is unavailable (not a guess) when the API fails', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('network down'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('network down')))
+    );
     const m = await getSoilTexture(20.5, 78.9, emptyStore());
     expect(m.status).toBe('unavailable');
     expect(m.value).toBeNull();
@@ -86,8 +111,13 @@ describe('getSoilTexture', () => {
   });
 
   it('is unavailable with a clear reason when SoilGrids has no data for the point', async () => {
-    const body = { properties: { layers: [layer('clay', null), layer('sand', null), layer('silt', null)] } };
-    vi.stubGlobal('fetch', vi.fn(() => okJson(body)));
+    const body = {
+      properties: { layers: [layer('clay', null), layer('sand', null), layer('silt', null)] },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => okJson(body))
+    );
     const m = await getSoilTexture(0, 0, emptyStore());
     expect(m.status).toBe('unavailable');
     expect(m.reason).toMatch(/no soil data/i);
@@ -98,9 +128,14 @@ describe('getSoilTexture', () => {
       () =>
         new Promise<Response>((resolve) => {
           setTimeout(() => {
-            resolve({ ok: true, status: 200, statusText: 'OK', json: () => Promise.resolve(REAL_BODY) } as Response);
+            resolve({
+              ok: true,
+              status: 200,
+              statusText: 'OK',
+              json: () => Promise.resolve(REAL_BODY),
+            } as Response);
           }, 150);
-        }),
+        })
     );
     vi.stubGlobal('fetch', fetchMock);
     const store = emptyStore();
@@ -131,7 +166,10 @@ describe('describeSoilTexture', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists texture and properties with the source', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => okJson(REAL_BODY)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => okJson(REAL_BODY))
+    );
     const text = describeSoilTexture(await getSoilTexture(20.5, 78.9, emptyStore()));
     expect(text).toContain('Clay');
     expect(text).toContain('clay 42%');

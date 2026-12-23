@@ -34,7 +34,8 @@ export function classifyUsdaTexture(sand: number, silt: number, clay: number): s
     return 'Sandy loam';
   }
   if (clay >= 7 && clay < 27 && silt >= 28 && silt < 50 && sand <= 52) return 'Loam';
-  if ((silt >= 50 && clay >= 12 && clay < 27) || (silt >= 50 && silt < 80 && clay < 12)) return 'Silt loam';
+  if ((silt >= 50 && clay >= 12 && clay < 27) || (silt >= 50 && silt < 80 && clay < 12))
+    return 'Silt loam';
   if (silt >= 80 && clay < 12) return 'Silt';
   if (clay >= 20 && clay < 35 && silt < 28 && sand > 45) return 'Sandy clay loam';
   if (clay >= 27 && clay < 40 && sand > 20 && sand <= 45) return 'Clay loam';
@@ -91,10 +92,16 @@ export async function getSoilTexture(
   latitude: number,
   longitude: number,
   store?: DataCacheStore,
-  deadlineMs: number = DEFAULT_DEADLINE_MS,
+  deadlineMs: number = DEFAULT_DEADLINE_MS
 ): Promise<Measured<SoilTexture>> {
-  const params = new URLSearchParams({ lon: String(longitude), lat: String(latitude), depth: '0-5cm', value: 'mean' });
-  for (const property of ['clay', 'sand', 'silt', 'phh2o', 'soc']) params.append('property', property);
+  const params = new URLSearchParams({
+    lon: String(longitude),
+    lat: String(latitude),
+    depth: '0-5cm',
+    value: 'mean',
+  });
+  for (const property of ['clay', 'sand', 'silt', 'phh2o', 'soc'])
+    params.append('property', property);
 
   const lookup = withCache<SoilTexture | null>(
     cacheKey('soilgrids', latitude, longitude),
@@ -106,9 +113,9 @@ export async function getSoilTexture(
           endpoint: 'properties_query',
           timeoutMs: UPSTREAM_TIMEOUT_MS,
           retries: 0,
-        }),
+        })
       ),
-    store,
+    store
   );
   // If the deadline wins, `lookup` is still pending; make sure a later failure
   // is not reported as an unhandled rejection.
@@ -136,7 +143,11 @@ export async function getSoilTexture(
         reason: 'SoilGrids has no soil data for this point (water, urban or ice)',
       });
     }
-    return measured(soil, { unit: 'USDA texture class', source: SOURCE, quality: SOILGRIDS_QUALITY });
+    return measured(soil, {
+      unit: 'USDA texture class',
+      source: SOURCE,
+      quality: SOILGRIDS_QUALITY,
+    });
   } catch (error: unknown) {
     return unavailable({
       unit: 'USDA texture class',

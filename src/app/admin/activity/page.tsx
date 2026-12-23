@@ -1,17 +1,24 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { Loader2, Activity, ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useEffect, useState } from 'react';
+import { Loader2, Activity, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from '@/components/ui/select';
 
 type EventRow = {
   id: string;
@@ -26,7 +33,7 @@ type EventRow = {
 
 export default function AdminActivityPage() {
   const [events, setEvents] = useState<EventRow[]>([]);
-  const [eventTypeFilter, setEventTypeFilter] = useState("all");
+  const [eventTypeFilter, setEventTypeFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -37,7 +44,7 @@ export default function AdminActivityPage() {
     setLoading(true);
 
     const params = new URLSearchParams({ page: String(page) });
-    if (eventTypeFilter !== "all") params.set("type", eventTypeFilter);
+    if (eventTypeFilter !== 'all') params.set('type', eventTypeFilter);
 
     fetch(`/api/admin/activity?${params.toString()}`, { signal: controller.signal })
       .then((res) => res.json())
@@ -54,22 +61,22 @@ export default function AdminActivityPage() {
 
   const handleExportCSV = () => {
     if (events.length === 0) return;
-    
-    const headers = ["Timestamp", "Event Type", "User Name", "User Email", "Metadata"];
-    const rows = events.map(ev => [
+
+    const headers = ['Timestamp', 'Event Type', 'User Name', 'User Email', 'Metadata'];
+    const rows = events.map((ev) => [
       new Date(ev.created_at).toISOString(),
       ev.event_type,
       `"${(ev.users?.name || 'Unknown').replace(/"/g, '""')}"`,
       `"${(ev.users?.email || '').replace(/"/g, '""')}"`,
-      ev.metadata ? `"${JSON.stringify(ev.metadata).replace(/"/g, '""')}"` : ""
+      ev.metadata ? `"${JSON.stringify(ev.metadata).replace(/"/g, '""')}"` : '',
     ]);
-    
-    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `activity_logs_${new Date().toISOString().split('T')[0]}.csv`);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `activity_logs_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

@@ -1,0 +1,13 @@
+.next
+.claude
+.agents
+.superpowers
+.venv
+digest.txt
+artifacts
+playwright-report
+test-results
+package-lock.json
+next-env.d.ts
+docs/superpowers
+infra

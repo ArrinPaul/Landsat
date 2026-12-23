@@ -1,5 +1,4 @@
-
-"use client";
+'use client';
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
@@ -25,7 +24,7 @@ export function ImageWithLoader({ src, alt, className }: ImageWithLoaderProps) {
   }, [src]);
 
   return (
-    <div className={cn("relative w-full h-full bg-muted/30", className)}>
+    <div className={cn('relative w-full h-full bg-muted/30', className)}>
       {status === 'loading' && (
         <div className="absolute inset-0">
           <Skeleton className="absolute inset-0" />
@@ -44,7 +43,10 @@ export function ImageWithLoader({ src, alt, className }: ImageWithLoaderProps) {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => { setStatus('loading'); setRetryToken((t) => t + 1); }}
+            onClick={() => {
+              setStatus('loading');
+              setRetryToken((t) => t + 1);
+            }}
           >
             <Loader2 className="mr-1.5 h-3 w-3" /> Retry
           </Button>
@@ -61,8 +63,8 @@ export function ImageWithLoader({ src, alt, className }: ImageWithLoaderProps) {
           // forces eager loading so they fetch immediately regardless of scroll position.
           priority
           className={cn(
-              "object-cover transition-opacity duration-500",
-              status === 'loaded' ? "opacity-100" : "opacity-0"
+            'object-cover transition-opacity duration-500',
+            status === 'loaded' ? 'opacity-100' : 'opacity-0'
           )}
           onLoad={() => setStatus('loaded')}
           onError={() => setStatus('error')}
