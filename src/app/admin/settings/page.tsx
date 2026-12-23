@@ -1,6 +1,8 @@
+// src/app/admin/settings/page.tsx
 'use client';
 
-import { Save, BellRing, Database } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Save, BellRing, Database, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,15 +10,55 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 
+type Settings = {
+  maintenance_mode: boolean;
+  maintenance_message: string;
+  notify_new_registrations: boolean;
+  notify_weekly_report: boolean;
+  notify_critical_errors: boolean;
+};
+
 export default function AdminSettingsPage() {
   const { toast } = useToast();
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = () => {
-    toast({
-      title: 'Settings Saved',
-      description: 'This is a mock settings page. Settings were not actually saved.',
-    });
-  };
+  useEffect(() => {
+    fetch('/api/admin/settings')
+      .then((res) => res.json())
+      .then((data) => setSettings(data))
+      .catch(() => toast({ title: 'Failed to load settings', variant: 'destructive' }))
+      .finally(() => setLoading(false));
+  }, [toast]);
+
+  async function handleSave() {
+    if (!settings) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      const updated = await res.json();
+      setSettings(updated);
+      toast({ title: 'Settings saved' });
+    } catch {
+      toast({ title: 'Failed to save settings', variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading || !settings) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -45,11 +87,20 @@ export default function AdminSettingsPage() {
                   Users will see a maintenance screen.
                 </p>
               </div>
-              <Switch />
+              <Switch
+                checked={settings.maintenance_mode}
+                onCheckedChange={(checked) =>
+                  setSettings({ ...settings, maintenance_mode: checked })
+                }
+              />
             </div>
             <div className="space-y-2 pt-2">
               <Label>Maintenance Message</Label>
-              <Input placeholder="We are currently performing scheduled maintenance..." />
+              <Input
+                placeholder="We are currently performing scheduled maintenance..."
+                value={settings.maintenance_message}
+                onChange={(e) => setSettings({ ...settings, maintenance_message: e.target.value })}
+              />
             </div>
           </CardContent>
         </Card>
@@ -70,7 +121,12 @@ export default function AdminSettingsPage() {
                   Receive an email when a new user joins.
                 </p>
               </div>
-              <Switch defaultChecked />
+              <Switch
+                checked={settings.notify_new_registrations}
+                onCheckedChange={(checked) =>
+                  setSettings({ ...settings, notify_new_registrations: checked })
+                }
+              />
             </div>
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
@@ -79,7 +135,12 @@ export default function AdminSettingsPage() {
                   Get a weekly summary of system usage.
                 </p>
               </div>
-              <Switch defaultChecked />
+              <Switch
+                checked={settings.notify_weekly_report}
+                onCheckedChange={(checked) =>
+                  setSettings({ ...settings, notify_weekly_report: checked })
+                }
+              />
             </div>
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
@@ -88,14 +149,23 @@ export default function AdminSettingsPage() {
                   Immediate notification if an API service fails.
                 </p>
               </div>
-              <Switch defaultChecked />
+              <Switch
+                checked={settings.notify_critical_errors}
+                onCheckedChange={(checked) =>
+                  setSettings({ ...settings, notify_critical_errors: checked })
+                }
+              />
             </div>
           </CardContent>
         </Card>
 
         <div className="flex justify-end">
-          <Button onClick={handleSave}>
-            <Save className="h-4 w-4 mr-2" />
+          <Button onClick={handleSave} disabled={saving}>
+            {saving ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4 mr-2" />
+            )}
             Save Configuration
           </Button>
         </div>

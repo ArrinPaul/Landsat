@@ -8,7 +8,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { useLanguage } from '@/hooks/use-language';
 import { Chatbot } from '@/components/chatbot';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { FeatureRow } from '@/components/feature-row';
 
 export default function LandingPage() {
   const { t } = useLanguage();
@@ -18,33 +18,21 @@ export default function LandingPage() {
       <Header />
       <main className="flex-1">
         {/* HERO SECTION */}
-        <section className="relative w-full py-20 md:py-32 lg:py-48 flex items-center justify-center text-center bg-muted/20 overflow-hidden">
-          {/* Subtle Grid Background */}
-          <div className="absolute inset-0 z-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]"></div>
-          <div className="absolute left-0 right-0 top-0 -z-10 m-auto h-[310px] w-[310px] rounded-full bg-primary/20 opacity-20 blur-[100px]"></div>
-
-          <div className="container relative z-10 px-4 md:px-6">
-            <div className="flex flex-col justify-center items-center space-y-8">
-              <div className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
+        <section className="relative w-full py-16 md:py-24 lg:py-28 bg-background border-b">
+          <div className="container px-4 md:px-6 grid gap-12 lg:grid-cols-2 items-center">
+            <div className="space-y-6">
+              <div className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold border-transparent bg-primary/10 text-primary">
                 <span className="flex h-2 w-2 rounded-full bg-primary mr-2"></span>
-                Earth Insights v2.0 is Live
+                Earth Insights v2.0
               </div>
-
-              <div className="space-y-4 max-w-4xl animate-in fade-in slide-in-from-bottom-4 duration-1000">
-                <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl xl:text-6xl text-foreground">
-                  {t('landing.hero.title')}
-                </h1>
-                <p className="max-w-[700px] mx-auto text-lg text-muted-foreground md:text-xl leading-relaxed">
-                  {t('landing.hero.subtitle')}
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-4 justify-center animate-in fade-in slide-in-from-bottom-5 duration-1000 delay-150 fill-mode-both">
-                <Button
-                  asChild
-                  size="lg"
-                  className="px-8 text-base shadow-lg hover:shadow-primary/25 transition-all"
-                >
+              <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl text-foreground">
+                {t('landing.hero.title')}
+              </h1>
+              <p className="max-w-[600px] text-lg text-muted-foreground leading-relaxed">
+                {t('landing.hero.subtitle')}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <Button asChild size="lg" className="px-8 text-base">
                   <Link href="/dashboard">
                     {t('landing.hero.getStarted')} <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
@@ -54,88 +42,82 @@ export default function LandingPage() {
                 </Button>
               </div>
             </div>
+            <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2 rounded-md bg-muted h-48 flex items-center justify-center text-muted-foreground text-sm font-mono">
+                  Map + NDVI overlay
+                </div>
+                <div className="space-y-3">
+                  <div className="rounded-md border border-border p-3">
+                    <p className="text-xs text-muted-foreground">NDVI</p>
+                    <p className="text-lg font-mono font-semibold text-foreground">0.64</p>
+                  </div>
+                  <div className="rounded-md border border-border p-3">
+                    <p className="text-xs text-muted-foreground">Change</p>
+                    <p className="text-lg font-mono font-semibold text-primary">+4.2%</p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
         {/* FEATURES SECTION */}
-        <section id="features" className="w-full py-16 md:py-24 lg:py-32 bg-background border-t">
+        <section id="features" className="w-full py-16 md:py-24 bg-background border-t">
           <div className="container px-4 md:px-6">
-            <div className="flex flex-col items-center justify-center space-y-4 text-center mb-12">
-              <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm font-medium">
+            <div className="max-w-2xl mb-4">
+              <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm font-medium mb-4">
                 {t('landing.features.keyFeatures')}
               </div>
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
                 {t('landing.features.title')}
               </h2>
-              <p className="max-w-[900px] text-muted-foreground md:text-lg">
+              <p className="mt-4 text-muted-foreground md:text-lg">
                 {t('landing.features.subtitle')}
               </p>
             </div>
 
-            <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Feature 1 */}
-              <Card className="border shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-primary/50 group">
-                <CardHeader className="text-center pb-2">
-                  <div className="mx-auto bg-primary/10 text-primary p-3 rounded-lg mb-4 w-fit group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-300">
-                    <SlidersHorizontal className="h-6 w-6" />
-                  </div>
-                  <CardTitle className="text-lg">{t('landing.features.coordinateInput')}</CardTitle>
-                </CardHeader>
-                <CardContent className="text-center">
-                  <CardDescription className="text-sm">
-                    {t('landing.features.coordinateInputDesc')}
-                  </CardDescription>
-                </CardContent>
-              </Card>
-
-              {/* Feature 2 */}
-              <Card className="border shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-primary/50 group">
-                <CardHeader className="text-center pb-2">
-                  <div className="mx-auto bg-primary/10 text-primary p-3 rounded-lg mb-4 w-fit group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-300">
-                    <Cpu className="h-6 w-6" />
-                  </div>
-                  <CardTitle className="text-lg">
-                    {t('landing.features.metricComputation')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-center">
-                  <CardDescription className="text-sm">
-                    {t('landing.features.metricComputationDesc')}
-                  </CardDescription>
-                </CardContent>
-              </Card>
-
-              {/* Feature 3 */}
-              <Card className="border shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-primary/50 group">
-                <CardHeader className="text-center pb-2">
-                  <div className="mx-auto bg-primary/10 text-primary p-3 rounded-lg mb-4 w-fit group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-300">
-                    <BarChart className="h-6 w-6" />
-                  </div>
-                  <CardTitle className="text-lg">
-                    {t('landing.features.interactiveVisuals')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-center">
-                  <CardDescription className="text-sm">
-                    {t('landing.features.interactiveVisualsDesc')}
-                  </CardDescription>
-                </CardContent>
-              </Card>
-
-              {/* Feature 4 */}
-              <Card className="border shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-primary/50 group">
-                <CardHeader className="text-center pb-2">
-                  <div className="mx-auto bg-primary/10 text-primary p-3 rounded-lg mb-4 w-fit group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-300">
-                    <Download className="h-6 w-6" />
-                  </div>
-                  <CardTitle className="text-lg">{t('landing.features.exportEasily')}</CardTitle>
-                </CardHeader>
-                <CardContent className="text-center">
-                  <CardDescription className="text-sm">
-                    {t('landing.features.exportEasilyDesc')}
-                  </CardDescription>
-                </CardContent>
-              </Card>
+            <div className="divide-y divide-border">
+              <FeatureRow
+                icon={SlidersHorizontal}
+                title={t('landing.features.coordinateInput')}
+                description={t('landing.features.coordinateInputDesc')}
+                align="left"
+              >
+                <div className="h-40 flex items-center justify-center text-muted-foreground text-sm font-mono">
+                  lat/lon + polygon draw
+                </div>
+              </FeatureRow>
+              <FeatureRow
+                icon={Cpu}
+                title={t('landing.features.metricComputation')}
+                description={t('landing.features.metricComputationDesc')}
+                align="right"
+              >
+                <div className="h-40 flex items-center justify-center text-muted-foreground text-sm font-mono">
+                  NDVI · NDWI · EVI
+                </div>
+              </FeatureRow>
+              <FeatureRow
+                icon={BarChart}
+                title={t('landing.features.interactiveVisuals')}
+                description={t('landing.features.interactiveVisualsDesc')}
+                align="left"
+              >
+                <div className="h-40 flex items-center justify-center text-muted-foreground text-sm font-mono">
+                  time-series chart
+                </div>
+              </FeatureRow>
+              <FeatureRow
+                icon={Download}
+                title={t('landing.features.exportEasily')}
+                description={t('landing.features.exportEasilyDesc')}
+                align="right"
+              >
+                <div className="h-40 flex items-center justify-center text-muted-foreground text-sm font-mono">
+                  CSV · GeoJSON
+                </div>
+              </FeatureRow>
             </div>
           </div>
         </section>
@@ -172,21 +154,6 @@ export default function LandingPage() {
                     ))}
                   </ul>
                 </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-4">
-                  <div className="flex flex-col space-y-1">
-                    <span className="text-3xl font-bold text-primary">50+</span>
-                    <span className="text-sm text-muted-foreground font-medium">Satellites</span>
-                  </div>
-                  <div className="flex flex-col space-y-1">
-                    <span className="text-3xl font-bold text-primary">99%</span>
-                    <span className="text-sm text-muted-foreground font-medium">Uptime</span>
-                  </div>
-                  <div className="flex flex-col space-y-1">
-                    <span className="text-3xl font-bold text-primary">Global</span>
-                    <span className="text-sm text-muted-foreground font-medium">Coverage</span>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -196,10 +163,11 @@ export default function LandingPage() {
         <section className="w-full py-16 md:py-24 bg-background border-t">
           <div className="container px-4 md:px-6 text-center max-w-3xl mx-auto">
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-4">
-              Ready to get started?
+              Turn a coordinate into an analysis in minutes
             </h2>
             <p className="text-lg text-muted-foreground mb-8">
-              Join the platform to unlock powerful environmental insights today.
+              Draw a boundary or drop a pin — get NDVI, land-cover, and change detection back
+              instantly.
             </p>
             <Button asChild size="lg" className="px-8">
               <Link href="/dashboard">

@@ -64,7 +64,7 @@ export default function AdminAnalyticsPage() {
             <BrainCircuit className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalTokens.toLocaleString()}</div>
+            <div className="text-2xl font-bold font-mono">{totalTokens.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">Across selected period</p>
           </CardContent>
         </Card>
@@ -74,7 +74,7 @@ export default function AdminAnalyticsPage() {
             <CloudRain className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalApiCalls.toLocaleString()}</div>
+            <div className="text-2xl font-bold font-mono">{totalApiCalls.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">Total API requests</p>
           </CardContent>
         </Card>
@@ -84,7 +84,7 @@ export default function AdminAnalyticsPage() {
             <AlertTriangleIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{avgSuccessRate}%</div>
+            <div className="text-2xl font-bold font-mono">{avgSuccessRate}%</div>
             <p className="text-xs text-muted-foreground">Historical consistency</p>
           </CardContent>
         </Card>
@@ -94,7 +94,7 @@ export default function AdminAnalyticsPage() {
             <ServerCog className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">24</div>
+            <div className="text-2xl font-bold font-mono">24</div>
             <p className="text-xs text-muted-foreground">Currently in queue</p>
           </CardContent>
         </Card>
@@ -113,8 +113,8 @@ export default function AdminAnalyticsPage() {
               <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorTokens" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.8} />
-                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} />
+                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="date" fontSize={12} tickLine={false} axisLine={false} />
@@ -129,7 +129,7 @@ export default function AdminAnalyticsPage() {
                 <Area
                   type="monotone"
                   dataKey="aiTokens"
-                  stroke="#8b5cf6"
+                  stroke="hsl(var(--primary))"
                   fillOpacity={1}
                   fill="url(#colorTokens)"
                 />

@@ -428,18 +428,18 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
               {sortedMetrics.map((metric) => (
                 <TableRow key={metric.name}>
                   <TableCell className="font-medium">{metric.name}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right font-mono">
                     {metric.firstValue?.toFixed(4) ?? 'N/A'}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right font-mono">
                     {metric.lastValue?.toFixed(4) ?? 'N/A'}
                   </TableCell>
                   <TableCell
-                    className={`text-right ${metric.percentageChange === null ? '' : metric.percentageChange >= 0 ? 'text-green-600' : 'text-red-600'}`}
+                    className={`text-right font-mono ${metric.percentageChange === null ? '' : metric.percentageChange >= 0 ? 'text-green-600' : 'text-red-600'}`}
                   >
                     {metric.percentageChange?.toFixed(2) ?? 'N/A'}
                   </TableCell>
-                  <TableCell className="text-right">{metric.n ?? 'N/A'}</TableCell>
+                  <TableCell className="text-right font-mono">{metric.n ?? 'N/A'}</TableCell>
                   <TableCell className="text-center">
                     {metric.type !== 'landcover' ? (
                       <Popover>
