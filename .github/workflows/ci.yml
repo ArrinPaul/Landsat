@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright does not support every newer Ubuntu release yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +44,7 @@ jobs:
         run: npm run security:audit:report
 
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       # Throwaway values: these tests never reach a real service.
