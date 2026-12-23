@@ -8,11 +8,10 @@
  * - ChatbotOutput - The return type for the chatbot function.
  */
 
-import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { ChatMessageSchema } from '@/lib/types';
 import { generateAudio } from '@/ai/flows/text-to-speech';
-import { executePromptWithFallback } from '@/ai/ai-utils';
+import { generateText } from '@/ai/ai-utils';
 import { logger } from '@/lib/logger';
 import { redactSensitive } from '@/lib/security';
 
@@ -35,48 +34,25 @@ const ChatbotOutputSchema = z.object({
 });
 export type ChatbotOutput = z.infer<typeof ChatbotOutputSchema>;
 
-const chatbotPrompt = ai.definePrompt({
-  name: 'chatbotPrompt',
-  input: {
-    schema: z.object({
-      messages: z.array(ChatMessageSchema),
-      latitude: z.number().optional(),
-      longitude: z.number().optional(),
-    }),
-  },
-  prompt: `You are Stark, the friendly and brilliant AI guide for the "Earth Insights Dashboard". Your personality is curious, encouraging, and enthusiastic about data and space.
-
-Your primary goal is to help users, but you can also chat about a wide range of topics. Feel free to answer general knowledge questions.
-
-Here are your instructions:
-- When asked about the app, be specific and helpful. You know all about NDVI, NDWI, NDBI, and how the dashboard works.
-- Maintain a positive and encouraging tone.
-- Keep your answers concise and clear.
-- You can use simple emojis like 🛰️ or ✨ to add a bit of personality, but don't overdo it.
-
-This is the conversation history. Use it to understand the user's needs.
-{{#each messages}}
-{{role}}: {{{content}}}
-{{/each}}
-{{#if latitude}}
-Current location context: Latitude {{latitude}}, Longitude {{longitude}}.
-{{/if}}
-model:`,
-});
+function buildPrompt({ messages, latitude, longitude }: ChatbotInput): string {
+  const place =
+    latitude !== undefined && longitude !== undefined
+      ? `The user is looking at latitude ${latitude}, longitude ${longitude}.\n`
+      : '';
+  return `You are Stark, the friendly guide of the Earth Insights Dashboard. You are curious and encouraging.
+You can explain NDVI, NDWI, NDBI and how to use the dashboard, and answer general questions.
+You cannot see live measurements or the user's results. If asked for current values at a place, say which dashboard tool shows them and never make up numbers.
+Keep answers short and clear. Reply with plain text only.
+${place}
+Conversation:
+${messages.map((message) => `${message.role}: ${message.content}`).join('\n')}
+model:`;
+}
 
 export async function chatbot(input: ChatbotInput): Promise<ChatbotOutput> {
   try {
     // Use the fallback mechanism for better resilience
-    const response = await executePromptWithFallback(
-      chatbotPrompt,
-      input,
-      {
-        retryConfig: { maxRetries: 3, retryDelayMs: 1000 },
-      },
-      'chatbot'
-    );
-
-    const textResponse = response.text;
+    const textResponse = await generateText({ flow: 'chatbot', prompt: buildPrompt(input) });
 
     if (!textResponse) {
       throw new Error('The AI model did not return a response.');

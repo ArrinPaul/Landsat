@@ -489,8 +489,6 @@ export function Dashboard() {
               groundTruthData={groundTruthData}
               selectedMetric={selectedMetric}
               setSelectedMetric={setSelectedMetric}
-              locationDescription={locationDesc}
-              dateRange={dateRange}
             />
 
             <GISDashboard analysisResult={analysisResult} locationLabel={locationDesc} />

@@ -1,11 +1,10 @@
 /**
  * @fileOverview A service to fetch agricultural and weather data from the Open-Meteo API.
  */
-import { logger } from '@/lib/logger';
-import { redactSensitive } from '@/lib/security';
-import { getTraceContext } from '@/lib/trace';
-import { logSystemMetric } from '@/lib/metrics';
+import { fetchJson } from '@/lib/data/http';
 import { cacheKey, withCache, type DataCacheStore } from '@/lib/data/cache';
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const ARCHIVE_API_URL = 'https://archive-api.open-meteo.com/v1/archive';
 const FORECAST_API_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -89,48 +88,22 @@ export async function getSoilAndWeatherData(
   latitude: number,
   longitude: number
 ): Promise<SoilAndWeatherData> {
-  const traceId = getTraceContext()?.requestId;
   const url = `${FORECAST_API_URL}?latitude=${latitude}&longitude=${longitude}&current=soil_moisture_0_to_1cm`;
-
-  try {
-    const response = await fetch(url, {
-      cache: 'no-store',
-      headers: traceId ? { 'x-request-id': traceId } : undefined,
-    });
-    if (!response.ok) {
-      throw new Error(
-        `Open-Meteo API returned an error: ${response.status} ${response.statusText}`
-      );
-    }
-    const data = await response.json();
-    const moisture = data?.current?.soil_moisture_0_to_1cm;
-    if (typeof moisture !== 'number' || Number.isNaN(moisture)) {
-      throw new Error('Open-Meteo response contained no soil moisture value');
-    }
-
-    logSystemMetric({
-      metric_type: 'api_call',
-      provider: 'open-meteo',
-      is_success: true,
-      metadata: { endpoint: 'soil' },
-    });
-    return data as SoilAndWeatherData;
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    logger.error('soil_fetch_failed', {
-      scope: 'services.open-meteo',
-      endpoint: FORECAST_API_URL,
-      error: redactSensitive(message),
-    });
-    logSystemMetric({
-      metric_type: 'api_call',
-      provider: 'open-meteo',
-      is_success: false,
-      error_message: message,
-      metadata: { endpoint: 'soil' },
-    });
-    throw new Error(`Failed to fetch soil moisture data: ${message}`);
+  const data = await fetchJson<SoilAndWeatherData>(url, {
+    provider: 'open-meteo',
+    endpoint: 'soil',
+  }).catch((error: unknown) => {
+    throw new Error(`Failed to fetch soil moisture data: ${messageOf(error)}`);
+  });
+  const moisture = data?.current?.soil_moisture_0_to_1cm;
+  if (typeof moisture !== 'number' || Number.isNaN(moisture)) {
+    throw new Error('Failed to fetch soil moisture data: the response contained no value');
   }
+  // Open-Meteo answers 0 over water; even the driest desert soil reads above that.
+  if (moisture <= 0) {
+    throw new Error('There is no soil data here. The location seems to be on water.');
+  }
+  return data;
 }
 
 /**
@@ -147,7 +120,6 @@ export async function getHistoricalWeather(
   startDate: string,
   endDate: string
 ): Promise<HistoricalWeatherData> {
-  const traceId = getTraceContext()?.requestId;
   const params = new URLSearchParams({
     latitude: latitude.toString(),
     longitude: longitude.toString(),
@@ -156,44 +128,13 @@ export async function getHistoricalWeather(
     daily: 'temperature_2m_mean,precipitation_sum',
     timezone: 'auto',
   });
-
-  const url = `${ARCHIVE_API_URL}?${params.toString()}`;
-
-  try {
-    const response = await fetch(url, {
-      cache: 'no-store',
-      headers: traceId ? { 'x-request-id': traceId } : undefined,
-    });
-    if (!response.ok) {
-      throw new Error(
-        `Open-Meteo Archive API returned an error: ${response.status} ${response.statusText}`
-      );
-    }
-    const data = await response.json();
-
-    logSystemMetric({
-      metric_type: 'api_call',
-      provider: 'open-meteo',
-      is_success: true,
-      metadata: { endpoint: 'historical_weather' },
-    });
-
-    return data as HistoricalWeatherData;
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    logger.error('historical_weather_fetch_failed', {
-      scope: 'services.open-meteo',
-      error: redactSensitive(message),
-    });
-    logSystemMetric({
-      metric_type: 'api_call',
-      provider: 'open-meteo',
-      is_success: false,
-      error_message: message,
-      metadata: { endpoint: 'historical_weather' },
-    });
-    throw new Error(`Failed to fetch historical weather: ${message}`);
-  }
+  return fetchJson<HistoricalWeatherData>(`${ARCHIVE_API_URL}?${params}`, {
+    provider: 'open-meteo',
+    endpoint: 'historical_weather',
+    timeoutMs: 20_000,
+  }).catch((error: unknown) => {
+    throw new Error(`Failed to fetch historical weather: ${messageOf(error)}`);
+  });
 }
 
 /** A year needs at least this many non-null daily values to count towards the normal. */
@@ -237,7 +178,6 @@ async function fetchHistoricalPrecipitation(
   latitude: number,
   longitude: number
 ): Promise<HistoricalPrecipitationData> {
-  const traceId = getTraceContext()?.requestId;
   const params = new URLSearchParams({
     latitude: latitude.toString(),
     longitude: longitude.toString(),
@@ -248,16 +188,11 @@ async function fetchHistoricalPrecipitation(
   });
 
   try {
-    const response = await fetch(`${ARCHIVE_API_URL}?${params.toString()}`, {
-      cache: 'no-store',
-      headers: traceId ? { 'x-request-id': traceId } : undefined,
+    const data = await fetchJson<any>(`${ARCHIVE_API_URL}?${params}`, {
+      provider: 'open-meteo',
+      endpoint: 'historical_precipitation',
+      timeoutMs: 30_000,
     });
-    if (!response.ok) {
-      throw new Error(
-        `Open-Meteo Archive API returned an error: ${response.status} ${response.statusText}`
-      );
-    }
-    const data = await response.json();
     const average = averageAnnualPrecipitationMm(
       data?.daily?.time ?? [],
       data?.daily?.precipitation_sum ?? []
@@ -265,13 +200,6 @@ async function fetchHistoricalPrecipitation(
     if (average === null) {
       throw new Error('Open-Meteo response had too little data to compute a precipitation normal');
     }
-
-    logSystemMetric({
-      metric_type: 'api_call',
-      provider: 'open-meteo',
-      is_success: true,
-      metadata: { endpoint: 'historical_precipitation' },
-    });
 
     return {
       latitude: data.latitude ?? latitude,
@@ -285,19 +213,7 @@ async function fetchHistoricalPrecipitation(
       yearly: { time: ['1991-2020 Average'], precipitation_sum: [average] },
     };
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    logger.error('historical_precipitation_fetch_failed', {
-      scope: 'services.open-meteo',
-      error: redactSensitive(message),
-    });
-    logSystemMetric({
-      metric_type: 'api_call',
-      provider: 'open-meteo',
-      is_success: false,
-      error_message: message,
-      metadata: { endpoint: 'historical_precipitation' },
-    });
-    throw new Error(`Failed to fetch precipitation normal: ${message}`);
+    throw new Error(`Failed to fetch precipitation normal: ${messageOf(error)}`);
   }
 }
 
@@ -319,31 +235,6 @@ export function getHistoricalPrecipitation(
     () => fetchHistoricalPrecipitation(latitude, longitude),
     store
   );
-}
-
-/**
- * Maps the soil type index from the API to a human-readable name.
- * See https://open-meteo.com/en/docs/soil_and_weather_api for index mapping.
- * @param typeIndex The soil type index from the API response.
- * @returns The human-readable soil type name.
- */
-export function getSoilTypeName(typeIndex: number | undefined): string {
-  if (typeIndex === undefined) return 'Unknown';
-  const soilTypes = [
-    'Sand',
-    'Loamy Sand',
-    'Sandy Loam',
-    'Loam',
-    'Silt Loam',
-    'Silt',
-    'Sandy Clay Loam',
-    'Clay Loam',
-    'Silty Clay Loam',
-    'Sandy Clay',
-    'Silty Clay',
-    'Clay',
-  ];
-  return soilTypes[typeIndex] || 'Unknown';
 }
 
 /** Volumetric water content (m³/m³) below which topsoil is considered dry. */

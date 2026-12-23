@@ -73,8 +73,8 @@ export const TextToSpeechActionSchema = z.object({
   text: z.string().min(1).max(6000),
 });
 
-export const PredictCropYieldActionSchema = CoordinatesSchema.extend({
-  cropType: z.string().max(60).default('Maize'),
+export const GrowingConditionsActionSchema = CoordinatesSchema.extend({
+  cropType: z.string().min(1).max(60),
 });
 
 export const ScenarioAnalysisActionSchema = CoordinatesSchema.extend({
@@ -85,13 +85,6 @@ export const AdvancedCropAdviceActionSchema = CoordinatesSchema.extend({
   crop: z.string().min(1).max(60),
   climateDescription: z.string().max(1000),
   language: z.string().max(10).default('en'),
-});
-
-export const TimelapseVideoActionSchema = z.object({
-  metricName: z.string().min(1),
-  locationDescription: z.string().min(1),
-  startDate: DateStringSchema,
-  endDate: DateStringSchema,
 });
 
 export const SuggestCropActionSchema = CoordinatesSchema.extend({

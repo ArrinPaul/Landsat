@@ -9,26 +9,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Languages } from 'lucide-react';
+import { LANGUAGES } from '@/lib/languages';
 import { useLanguage } from '@/hooks/use-language';
 
 interface LanguageSwitcherProps {
   className?: string;
 }
-
-const languages = [
-  { code: 'en', name: 'English' },
-  { code: 'hi', name: 'हिन्दी' },
-  { code: 'bn', name: 'বাংলা' },
-  { code: 'te', name: 'తెలుగు' },
-  { code: 'mr', name: 'मराठी' },
-  { code: 'ta', name: 'தமிழ்' },
-  { code: 'gu', name: 'ગુજરાતી' },
-  { code: 'kn', name: 'ಕನ್ನಡ' },
-  { code: 'or', name: 'ଓଡ଼ିଆ' },
-  { code: 'ml', name: 'മലയാളം' },
-  { code: 'pa', name: 'ਪੰਜਾਬੀ' },
-  { code: 'as', name: 'অসমীয়া' },
-];
 
 export function LanguageSwitcher({ className }: LanguageSwitcherProps) {
   const { language, setLanguage } = useLanguage();
@@ -43,7 +29,7 @@ export function LanguageSwitcher({ className }: LanguageSwitcherProps) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={language} onValueChange={setLanguage}>
-          {languages.map((lang) => (
+          {LANGUAGES.map((lang) => (
             <DropdownMenuRadioItem key={lang.code} value={lang.code}>
               {lang.name}
             </DropdownMenuRadioItem>

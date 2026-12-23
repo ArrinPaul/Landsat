@@ -22,7 +22,7 @@ interface ChangeInsightCardProps {
 export function ChangeInsightCard({ changeAnalysis }: ChangeInsightCardProps) {
   const { t } = useLanguage();
 
-  const { classification, confidenceScore, explanation, recommendedAction } = changeAnalysis;
+  const { classification, explanation, recommendedAction } = changeAnalysis;
 
   // Determine styles and icon based on classification
   let variantStyles = '';
@@ -73,9 +73,6 @@ export function ChangeInsightCard({ changeAnalysis }: ChangeInsightCardProps) {
       break;
   }
 
-  // Convert confidence to percentage
-  const confidencePercent = Math.round(confidenceScore * 100);
-
   return (
     <Card className={`mb-6 border-t-4 shadow-md overflow-hidden ${variantStyles}`}>
       <CardHeader className="pb-3 border-b bg-white/40 dark:bg-black/20 backdrop-blur-sm">
@@ -104,7 +101,7 @@ export function ChangeInsightCard({ changeAnalysis }: ChangeInsightCardProps) {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4">
           {/* Recommended Action */}
           <div className="p-4 rounded-xl bg-white/60 dark:bg-black/30 border shadow-sm backdrop-blur-md transition-all hover:shadow-md">
             <h4 className="font-semibold mb-2 text-xs text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
@@ -112,25 +109,6 @@ export function ChangeInsightCard({ changeAnalysis }: ChangeInsightCardProps) {
               {t('dashboard.insight.action')}
             </h4>
             <p className="font-semibold text-slate-900 dark:text-slate-100">{recommendedAction}</p>
-          </div>
-
-          {/* Confidence Score */}
-          <div className="flex flex-col justify-center p-4 rounded-xl bg-white/60 dark:bg-black/30 border shadow-sm backdrop-blur-md">
-            <div className="flex justify-between mb-3 items-end">
-              <span className="font-semibold text-xs text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
-                <BrainCircuit className="h-3.5 w-3.5 text-blue-500" />
-                {t('dashboard.insight.confidence')}
-              </span>
-              <span className={`font-bold text-2xl leading-none ${iconColor}`}>
-                {confidencePercent}%
-              </span>
-            </div>
-            <div className="w-full bg-slate-200/50 dark:bg-slate-800/50 rounded-full h-2.5 overflow-hidden border border-black/5 dark:border-white/5">
-              <div
-                className={`h-full rounded-full transition-all duration-1000 ease-out bg-current ${iconColor}`}
-                style={{ width: `${confidencePercent}%` }}
-              />
-            </div>
           </div>
         </div>
       </CardContent>

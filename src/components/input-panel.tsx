@@ -186,7 +186,7 @@ export function InputPanel({
       setLon(result.data.longitude.toFixed(4));
       toast({
         title: t('predict.coordinatesSuggested.title'),
-        description: `${t('predict.coordinatesSuggested.confidence')}: ${(result.data.confidence * 100).toFixed(0)}%`,
+        description: result.data.displayName,
       });
     }
     setIsSuggesting(false);

@@ -7,12 +7,11 @@ import {
   DateStringSchema,
   GenerateReportActionSchema,
   GeocodeActionSchema,
-  PredictCropYieldActionSchema,
+  GrowingConditionsActionSchema,
   ScenarioAnalysisActionSchema,
   SuggestCoordinatesActionSchema,
   SuggestCropActionSchema,
   TextToSpeechActionSchema,
-  TimelapseVideoActionSchema,
 } from '@/lib/action-schemas';
 
 describe('action contract schemas', () => {
@@ -53,23 +52,14 @@ describe('action contract schemas', () => {
     ).toBeTruthy();
   });
 
-  it('parses timelapse input', () => {
-    expect(
-      TimelapseVideoActionSchema.parse({
-        metricName: 'NDVI',
-        locationDescription: 'NYC',
-        startDate: '2026-01-01',
-        endDate: '2026-02-01',
-      })
-    ).toBeTruthy();
-  });
-
   it('parses suggest/input schemas with defaults', () => {
     expect(SuggestCoordinatesActionSchema.parse({ locationDescription: 'Delhi' })).toBeTruthy();
     expect(
       SuggestCropActionSchema.parse({ latitude: 1, longitude: 2, climateDescription: 'humid' })
     ).toBeTruthy();
-    expect(PredictCropYieldActionSchema.parse({ latitude: 1, longitude: 2 })).toBeTruthy();
+    expect(GrowingConditionsActionSchema.safeParse({ latitude: 1, longitude: 2 }).success).toBe(
+      false
+    );
     expect(
       AdvancedCropAdviceActionSchema.parse({
         crop: 'Wheat',

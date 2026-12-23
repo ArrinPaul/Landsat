@@ -2,7 +2,6 @@
 
 import { generateDataInsights } from '@/ai/flows/generate-insights';
 import { generateReportSummary } from '@/ai/flows/generate-report-summary';
-import { suggestCoordinates } from '@/ai/flows/suggest-coordinates';
 import { predictSatellitePass } from '@/ai/flows/predict-satellite-pass';
 import { getWeatherReport } from '@/ai/flows/get-weather-report';
 import { chatbot } from '@/ai/flows/chatbot';
@@ -17,7 +16,7 @@ import {
   type StartComputationOutput,
 } from '@/ai/flows/compute-metrics';
 import { predictSoilMoisture } from '@/ai/flows/predict-soil-moisture';
-import { predictCropYield } from '@/ai/flows/predict-crop-yield';
+import { assessGrowingConditions } from '@/ai/flows/assess-growing-conditions';
 import {
   suggestCrop,
   type SuggestCropInput,
@@ -28,8 +27,7 @@ import {
   getAdvancedCropAdvice,
   type AdvancedCropAdviceInput,
 } from '@/ai/flows/get-advanced-crop-advice';
-import { generateTimelapseVideo } from '@/ai/flows/generate-timelapse-video';
-import { runScenarioAnalysis } from '@/ai/tools/run-scenario-analysis';
+import { runScenarioAnalysis } from '@/ai/flows/run-scenario-analysis';
 import { geocodePlace, type GeocodeResult } from '@/services/nominatim';
 import { logger } from '@/lib/logger';
 import { redactSensitive, sanitizePromptPayload } from '@/lib/security';
@@ -50,22 +48,15 @@ import {
   GenerateInsightActionSchema,
   GenerateReportActionSchema,
   GeocodeActionSchema,
-  PredictCropYieldActionSchema,
+  GrowingConditionsActionSchema,
   ScenarioAnalysisActionSchema,
   SuggestCoordinatesActionSchema,
   SuggestCropActionSchema,
   TextToSpeechActionSchema,
-  TimelapseVideoActionSchema,
 } from '@/lib/action-schemas';
 import { z, type ZodTypeAny } from 'zod';
 
-import type {
-  AdvancedCropAdvice,
-  DroughtFloodRisk,
-  GenerateTimelapseVideoInput,
-  GenerateTimelapseVideoOutput,
-  ScenarioAnalysis,
-} from '@/lib/types';
+import type { AdvancedCropAdvice, DroughtFloodRisk, ScenarioAnalysis } from '@/lib/types';
 import type { ChatbotInput, ChatbotOutput } from '@/ai/flows/chatbot';
 import type { GenerateDataInsightsInput } from '@/ai/flows/generate-insights';
 
@@ -80,39 +71,6 @@ const getErrorMessage = (error: unknown): string => {
 };
 
 import { withinRateLimit } from '@/lib/rate-limit';
-
-function normalizeConfidenceValue(value: number): number {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
-  if (value > 1 && value <= 100) {
-    return Math.min(Math.max(value / 100, 0), 1);
-  }
-  return Math.min(Math.max(value, 0), 1);
-}
-
-function normalizeConfidenceScale<T>(data: T): T {
-  if (Array.isArray(data)) {
-    return data.map((item) => normalizeConfidenceScale(item)) as T;
-  }
-
-  if (data && typeof data === 'object') {
-    const normalizedEntries = Object.entries(data as Record<string, unknown>).map(
-      ([key, value]) => {
-        const lowerKey = key.toLowerCase();
-        if (typeof value === 'number' && lowerKey.includes('confidence')) {
-          return [key, normalizeConfidenceValue(value)];
-        }
-
-        return [key, normalizeConfidenceScale(value)];
-      }
-    );
-
-    return Object.fromEntries(normalizedEntries) as T;
-  }
-
-  return data;
-}
 
 const SIGN_IN_MESSAGE = 'Please sign in to use this feature.';
 const RATE_LIMIT_MESSAGE =
@@ -188,7 +146,7 @@ async function handleAction<S extends ZodTypeAny, U>(
       while (attempt < maxRetries) {
         try {
           const result = await action(safeInput);
-          return { data: normalizeConfidenceScale(result), error: null };
+          return { data: result, error: null };
         } catch (error) {
           logger.error('action_failed_attempt', {
             scope: 'lib.actions',
@@ -265,8 +223,15 @@ export async function getMetricsResultAction(
   });
 }
 
+/** Real map lookup. This used to ask an AI to guess coordinates and its own confidence. */
+async function findCoordinates(input: { locationDescription: string }): Promise<GeocodeResult> {
+  const [place] = await geocodePlace(input.locationDescription);
+  if (!place) throw new Error('No matching place was found. Try a more specific name.');
+  return place;
+}
+
 export async function suggestCoordinatesAction(locationDescription: string) {
-  return handleAction('suggestCoordinates', suggestCoordinates, SuggestCoordinatesActionSchema, {
+  return handleAction('findCoordinates', findCoordinates, SuggestCoordinatesActionSchema, {
     locationDescription,
   });
 }
@@ -356,12 +321,17 @@ export async function predictSoilMoistureAction(input: { latitude: number; longi
   return handleAction('predictSoilMoisture', predictSoilMoisture, CoordinatesSchema, input);
 }
 
-export async function predictCropYieldAction(input: {
+export async function assessGrowingConditionsAction(input: {
   latitude: number;
   longitude: number;
-  cropType?: string;
+  cropType: string;
 }) {
-  return handleAction('predictCropYield', predictCropYield, PredictCropYieldActionSchema, input);
+  return handleAction(
+    'assessGrowingConditions',
+    assessGrowingConditions,
+    GrowingConditionsActionSchema,
+    input
+  );
 }
 
 export async function suggestCropAction(
@@ -377,17 +347,6 @@ export async function getAdvancedCropAdviceAction(
     'getAdvancedCropAdvice',
     getAdvancedCropAdvice,
     AdvancedCropAdviceActionSchema,
-    input
-  );
-}
-
-export async function generateTimelapseVideoAction(
-  input: GenerateTimelapseVideoInput
-): Promise<{ data: GenerateTimelapseVideoOutput | null; error: string | null }> {
-  return handleAction(
-    'generateTimelapseVideo',
-    generateTimelapseVideo,
-    TimelapseVideoActionSchema,
     input
   );
 }

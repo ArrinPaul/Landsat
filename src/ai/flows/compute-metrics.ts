@@ -13,8 +13,8 @@ import ee from '@google/earthengine';
 import { getHistoricalWeather } from '@/services/open-meteo';
 import type { HistoricalDataPoint } from '@/lib/types';
 import { analyzeChange, AnalyzeChangeOutput } from '@/ai/flows/analyze-change';
-import { getHistoricalBaseline } from '@/ai/tools/get-historical-baseline';
 import { logger } from '@/lib/logger';
+import { connectEarthEngine, evaluateWithRetry } from '@/lib/earth-engine';
 import { redactSensitive } from '@/lib/security';
 import { getPercentageChange } from '@/ai/flows/compute-metrics-helpers';
 import { enqueueJob, queueDepth } from '@/lib/job-queue';
@@ -89,12 +89,13 @@ const HistoricalDataPointSchema = z.object({
 // Define the schema for the change analysis output (simplified version of what's in analyze-change.ts)
 const ChangeAnalysisSchema = z.object({
   classification: z.enum(['Normal', 'Transitional', 'Concerning', 'Critical']),
-  confidenceScore: z.number(),
   explanation: z.string(),
   recommendedAction: z.string(),
 });
 
 const ComputeMetricsOutputSchema = z.object({
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
   satelliteSource: SatelliteSourceSchema.optional(),
   radiusMeters: z.number().optional(),
   polygon: PolygonRingSchema.optional(),
@@ -121,17 +122,7 @@ const ComputeMetricsOutputSchema = z.object({
       mask: z.array(z.number().int()),
       width: z.number().int(),
       height: z.number().int(),
-      meanConfidence: z.number(),
-      classConfidence: z.record(z.string(), z.number()),
-      postProcessing: z.object({
-        smoothingKernel: z.number().int(),
-        isolatedPixelFixes: z.number().int(),
-      }),
-      model: z.object({
-        modelId: z.string(),
-        version: z.string(),
-        configHash: z.string(),
-      }),
+      cloudFreeShare: z.number().nullable(),
     })
     .optional(),
   changeHeatmap: z
@@ -232,48 +223,6 @@ export async function getMetricsResult(jobId: string): Promise<JobResultOutput> 
     });
     return { status: 'error', error: `Failed to fetch job status: ${safeError}` };
   }
-}
-
-// Promisify the ee.data.authenticateViaPrivateKey and ee.initialize functions
-const authenticate = (key: any) =>
-  new Promise<void>((resolve, reject) => {
-    ee.data.authenticateViaPrivateKey(
-      key,
-      () => resolve(),
-      (err: string) => reject(new Error(err))
-    );
-  });
-
-const initialize = () =>
-  new Promise<void>((resolve, reject) => {
-    ee.initialize(
-      null,
-      null,
-      () => resolve(),
-      (err: string) => reject(new Error(err))
-    );
-  });
-
-// Wraps a single ee.evaluate() call with retries + exponential backoff, since Earth Engine's
-// own generic "Please try again" error is a transient/timeout signal, not a fatal one.
-function evaluateWithRetry(eeObject: any, description: string, retries = 3): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const attempt = (remaining: number) => {
-      eeObject.evaluate((result: any, error: any) => {
-        if (error) {
-          if (remaining > 0) {
-            const delayMs = (retries - remaining + 1) * 1500;
-            setTimeout(() => attempt(remaining - 1), delayMs);
-            return;
-          }
-          reject(new Error(`Earth Engine Error during ${description}: ${error}`));
-          return;
-        }
-        resolve(result);
-      });
-    };
-    attempt(retries);
-  });
 }
 
 // Canonical output band slots (B1..B12, matching the original Sentinel-2 band names). Each
@@ -484,20 +433,7 @@ function centroidOf(coords: [number, number][]): [number, number] {
 }
 
 async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
-  const creds = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
-  if (!creds) {
-    throw new Error(
-      'GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable not set. Please provide service account credentials in your .env file.'
-    );
-  }
-  const privateKey = JSON.parse(creds);
-  if (privateKey.private_key) {
-    // Fix literal \n strings in the environment variable JSON
-    privateKey.private_key = privateKey.private_key.replace(/\\n/g, '\n');
-  }
-
-  await authenticate(privateKey);
-  await initialize();
+  await connectEarthEngine();
 
   const source = input.satelliteSource ?? 'sentinel2';
   const config = SATELLITE_CONFIGS[source];
@@ -759,7 +695,7 @@ const calculateLandCoverStats = (image: any, areaOfInterest: any, scale: number)
 
 const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => {
   try {
-    const [eeData, weatherData, historicalBaseline] = await Promise.all([
+    const [eeData, weatherData] = await Promise.all([
       runEeAnalysis(input),
       getHistoricalWeather(input.latitude, input.longitude, input.startDate, input.endDate).catch(
         (error: unknown) => {
@@ -770,7 +706,6 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
           return null;
         }
       ),
-      getHistoricalBaseline(input.latitude, input.longitude),
     ]);
 
     const historicalWeatherResult: HistoricalDataPoint[] = weatherData
@@ -859,6 +794,8 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
 
       const firstVal = values[0].value;
       const lastVal = values[values.length - 1].value;
+      if (firstVal === null || lastVal === null)
+        return { name, value: lastVal, change: null, trend: 'unknown' as const };
       const change = lastVal - firstVal;
 
       let trend: 'increasing' | 'decreasing' | 'stable' | 'unknown' = 'stable';
@@ -880,14 +817,12 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
         location: {
           latitude: input.latitude,
           longitude: input.longitude,
-          description: historicalBaseline.description,
         },
         dateRange: {
           start: input.startDate,
           end: input.endDate,
         },
         metrics: metricsForAI,
-        historicalContext: `Baseline NDVI: ${historicalBaseline.averageNDVI}, Baseline NDWI: ${historicalBaseline.averageNDWI}.`,
       });
     } catch (aiError) {
       console.error('AI Change Analysis Failed:', aiError);
@@ -901,20 +836,9 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
     const gridWidth = gridHeight > 0 ? classGrid[0].length : 0;
     const mask = classGrid.flat();
 
-    const CLASS_NAMES = ['other', 'vegetation', 'builtUp', 'water'] as const;
-    const classCounts = [0, 0, 0, 0];
-    mask.forEach((classId) => {
-      if (classId >= 0 && classId < classCounts.length) classCounts[classId]++;
-    });
-    const totalCells = mask.length || 1;
-    const classConfidence = Object.fromEntries(
-      CLASS_NAMES.map((name, idx) => [name, classCounts[idx] / totalCells])
-    );
-
-    // Confidence here is a real data-quality signal (fraction of the imagery that was cloud-free),
-    // not a model score - there is no trained model in this pipeline.
-    const avgCloudyPct = typeof eeData.avgCloudyPct === 'number' ? eeData.avgCloudyPct : 100;
-    const meanConfidence = Math.min(1, Math.max(0, 1 - avgCloudyPct / 100));
+    // Only Landsat and Sentinel-2 report cloud cover, so this stays unknown for MODIS.
+    const cloudFreeShare =
+      typeof eeData.avgCloudyPct === 'number' ? 1 - eeData.avgCloudyPct / 100 : null;
 
     const segmentationInference =
       gridWidth > 0 && gridHeight > 0
@@ -922,14 +846,7 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
             mask,
             width: gridWidth,
             height: gridHeight,
-            meanConfidence,
-            classConfidence,
-            postProcessing: { smoothingKernel: 0, isolatedPixelFixes: 0 },
-            model: {
-              modelId: 'spectral-threshold-classifier',
-              version: 'v1',
-              configHash: 'ndvi-gt-0.2_ndwi-gt-0_ndbi-gt-0',
-            },
+            cloudFreeShare,
           }
         : undefined;
 
@@ -950,6 +867,8 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
         : undefined;
 
     const finalResult = {
+      latitude: input.latitude,
+      longitude: input.longitude,
       satelliteSource: eeData.satelliteSource,
       radiusMeters: eeData.radiusMeters,
       polygon: eeData.polygon,

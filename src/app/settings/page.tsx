@@ -1,76 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/hooks/use-language';
 import { ProfileForm } from '@/components/profile-form';
 import { AccountForm } from '@/components/account-form';
 
 export default function SettingsPage() {
-  const { toast } = useToast();
   const { t } = useLanguage();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
-  const [permission, setPermission] = useState<NotificationPermission>('default');
-
-  useEffect(() => {
-    if ('Notification' in window) {
-      setPermission(Notification.permission);
-      setNotificationsEnabled(Notification.permission === 'granted');
-    }
-  }, []);
-
-  const handleNotificationToggle = async (checked: boolean) => {
-    if (!('Notification' in window)) {
-      toast({
-        title: t('settings.notifications.unsupported.title'),
-        description: t('settings.notifications.unsupported.description'),
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (checked) {
-      if (permission === 'granted') {
-        setNotificationsEnabled(true);
-      } else if (permission !== 'denied') {
-        const newPermission = await Notification.requestPermission();
-        setPermission(newPermission);
-        if (newPermission === 'granted') {
-          setNotificationsEnabled(true);
-          toast({
-            title: t('settings.notifications.success.title'),
-            description: t('settings.notifications.success.description'),
-          });
-        } else {
-          toast({
-            title: t('settings.notifications.blocked.title'),
-            description: t('settings.notifications.blocked.info'),
-            variant: 'destructive',
-          });
-        }
-      } else {
-        toast({
-          title: t('settings.notifications.blocked.title'),
-          description: t('settings.notifications.blocked.description'),
-          variant: 'destructive',
-        });
-      }
-    } else {
-      setNotificationsEnabled(false);
-      toast({
-        title: t('settings.notifications.disabled.title'),
-        description: t('settings.notifications.disabled.description'),
-      });
-    }
-  };
-
   return (
     <div className="flex flex-col min-h-screen">
       <Header />
@@ -119,19 +60,6 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <Label htmlFor="dark-mode">{t('settings.darkMode')}</Label>
                     <ThemeToggle />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex flex-col">
-                      <Label htmlFor="notifications">{t('settings.satelliteAlerts.label')}</Label>
-                      <p className="text-xs text-muted-foreground">
-                        {t('settings.satelliteAlerts.description')}
-                      </p>
-                    </div>
-                    <Switch
-                      id="notifications"
-                      checked={notificationsEnabled}
-                      onCheckedChange={handleNotificationToggle}
-                    />
                   </div>
 
                   <div className="space-y-2 pt-6">

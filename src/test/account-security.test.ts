@@ -20,7 +20,7 @@ import {
   appendUserHistoryAction,
   getUserPreferencesAction,
   listUserHistoryAction,
-  predictCropYieldAction,
+  assessGrowingConditionsAction,
   saveUserPreferencesAction,
 } from '@/lib/actions';
 import { getAuthContext } from '@/lib/auth';
@@ -137,7 +137,11 @@ describe('signed-out visitors', () => {
   });
 
   it('cannot run the farming tools', async () => {
-    const res = await predictCropYieldAction({ latitude: 30, longitude: 75, cropType: 'Rice' });
+    const res = await assessGrowingConditionsAction({
+      latitude: 30,
+      longitude: 75,
+      cropType: 'Rice',
+    });
     expect(res.data).toBeNull();
     expect(res.error).toMatch(/sign in/i);
   });

@@ -1,145 +1,75 @@
 'use server';
 
-/**
- * @fileOverview A flow for creating an irrigation schedule based on REAL weather and soil data.
- *
- * - scheduleIrrigation - A function that handles the irrigation scheduling process.
- * - ScheduleIrrigationInput - The input type for the scheduleIrrigation function.
- * - ScheduleIrrigationOutput - The return type for the scheduleIrrigation function.
- */
-
-import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
-import { executePromptWithFallback, safeParseAIJson } from '@/ai/ai-utils';
+import { z } from 'zod';
+import { generateJson, USE_ONLY_GIVEN_DATA } from '@/ai/ai-utils';
 import { getForecast } from '@/lib/data/open-meteo-forecast';
+import { describeSoil } from '@/lib/data/soilgrids';
 import {
-  getSoilAndWeatherData,
-  getMoistureLevel,
   formatVwcPercent,
+  getMoistureLevel,
+  getSoilAndWeatherData,
   MOISTURE_DRY_BELOW,
   MOISTURE_WET_ABOVE,
 } from '@/services/open-meteo';
-import { describeSoil } from '@/lib/data/soilgrids';
 
-// Fetch real weather forecast
-async function fetchWeatherForecast(lat: number, lon: number) {
-  return getForecast({
-    latitude: lat,
-    longitude: lon,
-    daily: ['precipitation_sum', 'temperature_2m_max', 'evapotranspiration'],
-    forecastDays: 7,
+export type ScheduleIrrigationInput = { latitude: number; longitude: number };
+
+const ScheduleSchema = z.object({
+  recommendation: z.string().min(1),
+  nextIrrigationDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  wateringDepthInches: z.coerce.number().min(0).max(6),
+  notes: z.string(),
+});
+export type ScheduleIrrigationOutput = z.infer<typeof ScheduleSchema>;
+
+export async function scheduleIrrigation({
+  latitude,
+  longitude,
+}: ScheduleIrrigationInput): Promise<ScheduleIrrigationOutput> {
+  const [soil, forecast, soilType] = await Promise.all([
+    getSoilAndWeatherData(latitude, longitude),
+    getForecast({
+      latitude,
+      longitude,
+      daily: ['precipitation_sum', 'temperature_2m_max', 'et0_fao_evapotranspiration'],
+      forecastDays: 7,
+    }),
+    describeSoil(latitude, longitude),
+  ]);
+
+  const { time, precipitation_sum, temperature_2m_max, et0_fao_evapotranspiration } =
+    forecast.daily;
+  const show = (value: number | null | undefined, unit: string) =>
+    typeof value === 'number' ? `${value} ${unit}` : 'unavailable';
+  const days = time
+    .map(
+      (day, i) =>
+        `- ${day}: rain ${show(precipitation_sum[i], 'mm')}, high ${show(temperature_2m_max[i], 'C')}, reference evapotranspiration ${show(et0_fao_evapotranspiration[i], 'mm')}`
+    )
+    .join('\n');
+  const moisture = soil.current.soil_moisture_0_to_1cm;
+
+  const schedule = await generateJson(ScheduleSchema, {
+    flow: 'irrigation',
+    prompt: `You are an irrigation specialist. Plan the next watering for a field.
+
+Location: latitude ${latitude}, longitude ${longitude}
+Topsoil moisture now: ${formatVwcPercent(moisture)} by volume (${getMoistureLevel(moisture)}). Below ${MOISTURE_DRY_BELOW * 100}% is dry, above ${MOISTURE_WET_ABOVE * 100}% is wet.
+Soil: ${soilType}
+Forecast (evapotranspiration is water lost from soil and plants):
+${days}
+
+${USE_ONLY_GIVEN_DATA}
+- Dry soil and little rain coming: irrigate on the first day.
+- Enough rain coming to cover the losses: delay until after it.
+- Wet soil: no irrigation; use depth 0 and the last forecast day as the date to check again.
+- Base the depth on the forecast losses minus the forecast rain (25.4 mm = 1 inch).
+The date must be one of the forecast days.
+
+Format: {"recommendation": "<short instruction>", "nextIrrigationDate": "YYYY-MM-DD", "wateringDepthInches": <number>, "notes": "<reasoning citing the figures>"}`,
   });
-}
-
-const ScheduleIrrigationInputSchema = z.object({
-  latitude: z.number().describe('The latitude of the location.'),
-  longitude: z.number().describe('The longitude of the location.'),
-  realSoilData: z.string().optional().describe('Real soil moisture data from Open-Meteo.'),
-  realForecast: z.string().optional().describe('Real 7-day weather forecast from Open-Meteo.'),
-  currentDate: z
-    .string()
-    .optional()
-    .describe('ISO timestamp of the request, supplied server-side.'),
-});
-export type ScheduleIrrigationInput = z.infer<typeof ScheduleIrrigationInputSchema>;
-
-const ScheduleIrrigationOutputSchema = z.object({
-  recommendation: z
-    .string()
-    .describe(
-      "A concise, actionable irrigation recommendation (e.g., 'Irrigate now', 'Delay irrigation')."
-    ),
-  nextIrrigationDate: z
-    .string()
-    .describe('The suggested date for the next irrigation event in YYYY-MM-DD format.'),
-  wateringDepthInches: z.number().describe('The recommended depth of watering in inches.'),
-  notes: z
-    .string()
-    .describe(
-      'Additional context or reasoning for the recommendation, considering recent weather and soil moisture data.'
-    ),
-});
-export type ScheduleIrrigationOutput = z.infer<typeof ScheduleIrrigationOutputSchema>;
-
-const scheduleIrrigationPrompt = ai.definePrompt({
-  name: 'scheduleIrrigationPrompt',
-  input: { schema: ScheduleIrrigationInputSchema },
-  prompt: `You are an agricultural water management specialist. You will receive REAL soil moisture data and a REAL 7-day weather forecast from Open-Meteo API. Use this actual data to provide irrigation recommendations.
-
-  The current date is {{{currentDate}}}.
-
-  **REAL SOIL DATA (from Open-Meteo API):**
-  {{{realSoilData}}}
-
-  **REAL 7-DAY WEATHER FORECAST (from Open-Meteo API):**
-  {{{realForecast}}}
-
-  CRITICAL RULES:
-  1. Use ONLY the actual soil moisture and forecast values provided
-  2. DO NOT make up weather predictions or soil conditions
-  3. Decision logic using REAL data:
-     - Soil moisture < ${MOISTURE_DRY_BELOW} (Dry) + No rain in forecast → Irrigate immediately
-     - Soil moisture ${MOISTURE_DRY_BELOW}-${MOISTURE_WET_ABOVE} (Optimal) + Rain expected → Delay irrigation
-     - Soil moisture > ${MOISTURE_WET_ABOVE} (Wet) → No irrigation needed
-  4. Water depth: 0.5-1 inch for vegetables, 1-2 inches for field crops
-
-  Your response MUST be a valid JSON object ONLY that conforms to the ScheduleIrrigationOutput schema. Do not add any other text or formatting.
-
-  **Location:**
-  - Latitude: {{{latitude}}}
-  - Longitude: {{{longitude}}}
-  `,
-});
-
-export async function scheduleIrrigation(
-  input: ScheduleIrrigationInput
-): Promise<ScheduleIrrigationOutput> {
-  try {
-    // Fetch REAL data
-    const [soilData, forecastData, soilType] = await Promise.all([
-      getSoilAndWeatherData(input.latitude, input.longitude),
-      fetchWeatherForecast(input.latitude, input.longitude),
-      describeSoil(input.latitude, input.longitude),
-    ]);
-
-    const moistureLevel = getMoistureLevel(soilData.current.soil_moisture_0_to_1cm);
-
-    // Format forecast data
-    const forecastSummary = forecastData.daily.time.map((date: string, i: number) => ({
-      date,
-      precipitation: forecastData.daily.precipitation_sum[i] || 0,
-      maxTemp: forecastData.daily.temperature_2m_max[i] || 0,
-      evapotranspiration: forecastData.daily.evapotranspiration?.[i] || 0,
-    }));
-
-    const promptInput = {
-      ...input,
-      currentDate: new Date().toISOString(),
-      realSoilData: `Soil Moisture: ${formatVwcPercent(soilData.current.soil_moisture_0_to_1cm)} VWC (${moistureLevel}), Soil Type: ${soilType}`,
-      realForecast: JSON.stringify(forecastSummary, null, 2),
-    };
-
-    const response = await executePromptWithFallback(
-      scheduleIrrigationPrompt,
-      promptInput,
-      undefined,
-      'irrigation'
-    );
-    const textResponse = response.text;
-    if (!textResponse) {
-      throw new Error('AI failed to generate an irrigation schedule.');
-    }
-
-    try {
-      const parsedJson = safeParseAIJson(textResponse, (data) =>
-        ScheduleIrrigationOutputSchema.parse(data)
-      );
-      return parsedJson;
-    } catch (e) {
-      console.error('Failed to parse JSON response from AI:', textResponse);
-      throw new Error('AI returned invalid JSON format. Please try again.');
-    }
-  } catch (error) {
-    throw error instanceof Error ? error : new Error(String(error));
+  if (!time.includes(schedule.nextIrrigationDate)) {
+    throw new Error('The AI returned an unusable answer. Please try again.');
   }
+  return schedule;
 }

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { generateInsightAction, generateReportAction } from '@/lib/actions';
+import { analysisToGeoJson, imageDates } from '@/lib/analysis-geometry';
 import { generateCsv, downloadFile } from '@/lib/csv';
 import type { AnalysisResult, MetricData } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -249,31 +250,13 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
   };
 
   const handleExportGeospatial = () => {
-    const geojson = {
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          geometry: {
-            type: 'Polygon',
-            coordinates: [
-              [
-                [-74.2, 40.6],
-                [-73.8, 40.6],
-                [-73.8, 40.9],
-                [-74.2, 40.9],
-                [-74.2, 40.6],
-              ],
-            ],
-          },
-          properties: {
-            location,
-            dateRange,
-            generatedAt: new Date().toISOString(),
-          },
-        },
-      ],
-    };
+    const { first, last } = imageDates(analysisResult);
+    const geojson = analysisToGeoJson(analysisResult, {
+      location,
+      firstImage: first,
+      lastImage: last,
+      generatedAt: new Date().toISOString(),
+    });
 
     downloadFile(
       JSON.stringify(geojson, null, 2),
