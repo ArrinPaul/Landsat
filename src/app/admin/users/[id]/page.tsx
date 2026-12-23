@@ -55,8 +55,8 @@ export default function AdminUserDetailPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch(`/api/admin/users/${params.id}`);
-    if (res.ok) {
+    const res = await fetch(`/api/admin/users/${params.id}`).catch(() => null);
+    if (res?.ok) {
       setDetail(await res.json());
     }
     setLoading(false);

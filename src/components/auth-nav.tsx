@@ -38,7 +38,15 @@ export function AuthNav({
   }, []);
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    const res = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+    if (!res?.ok) {
+      toast({
+        title: 'You are still signed in',
+        description: 'Could not reach the server. Please try again.',
+        variant: 'destructive',
+      });
+      return;
+    }
     clearLocalUserData();
     toast({ title: 'Signed out' });
     router.push('/');

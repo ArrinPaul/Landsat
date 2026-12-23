@@ -66,12 +66,17 @@ export async function appendUserHistory(userId: string, item: UserHistoryItem): 
   }
 }
 
-export async function listUserHistory(userId: string, limit = 20): Promise<UserHistoryItem[]> {
+export async function listUserHistory(
+  userId: string,
+  kind: UserHistoryItem['kind'],
+  limit: number
+): Promise<UserHistoryItem[]> {
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from(HISTORY_TABLE)
     .select('*')
     .eq('user_id', userId)
+    .eq('kind', kind)
     .order('created_at', { ascending: false })
     .limit(limit);
 

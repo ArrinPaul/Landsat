@@ -92,7 +92,7 @@ type ActionOptions = {
 
 /**
  * Runs one server action: validates input, requires a session, applies the shared
- * rate limit and retries. Always returns an error message instead of throwing, so
+ * rate limit. Always returns an error message instead of throwing, so
  * the page can show it. `name` is explicit because production builds rename functions.
  */
 async function handleAction<S extends ZodTypeAny, U>(
@@ -141,59 +141,14 @@ async function handleAction<S extends ZodTypeAny, U>(
         return { data: null, error: errorMessage };
       }
 
-      const maxRetries = 3;
-      let attempt = 0;
-      while (attempt < maxRetries) {
-        try {
-          const result = await action(safeInput);
-          return { data: result, error: null };
-        } catch (error) {
-          logger.error('action_failed_attempt', {
-            scope: 'lib.actions',
-            action: name,
-            attempt: attempt + 1,
-            error: getErrorMessage(error),
-          });
-          const errorMessage = getErrorMessage(error);
-
-          if (errorMessage.includes('403')) {
-            return {
-              data: null,
-              error: `Authentication Error (403): The request was forbidden. This may be due to missing IAM permissions. Please ensure your API key or service account has the 'Vertex AI User' or 'Generative Language AI User' role.`,
-            };
-          }
-          if (errorMessage.includes('400')) {
-            return {
-              data: null,
-              error: `Bad Request (400): The AI model rejected the request, likely due to an invalid input format. Details: ${errorMessage}`,
-            };
-          }
-          if (errorMessage.includes('PGRST')) {
-            return {
-              data: null,
-              error: `Database Error: Supabase encountered an error. Details: ${errorMessage}`,
-            };
-          }
-
-          attempt++;
-          if (attempt >= maxRetries) {
-            return {
-              data: null,
-              error: `Failed to fetch from AI model after ${maxRetries} attempts. Reason: ${errorMessage}`,
-            };
-          }
-
-          // Exponential backoff: 1s, 2s, 4s
-          const delay = Math.pow(2, attempt - 1) * 1000;
-          logger.info('action_retry_backoff', {
-            scope: 'lib.actions',
-            delaySeconds: delay / 1000,
-            action: name,
-          });
-          await new Promise((res) => setTimeout(res, delay));
-        }
+      // One attempt: the AI providers and data sources already retry, and each repeat costs quota.
+      try {
+        return { data: await action(safeInput), error: null };
+      } catch (error) {
+        const message = getErrorMessage(error);
+        logger.error('action_failed', { scope: 'lib.actions', action: name, error: message });
+        return { data: null, error: message };
       }
-      return { data: null, error: 'An unexpected error occurred after multiple retries.' };
     }
   );
 }
@@ -424,12 +379,17 @@ export async function appendUserHistoryAction(
 }
 
 export async function listUserHistoryAction(
-  limit = 20
+  kind: 'dashboard' | 'chat',
+  limit: number
 ): Promise<{ data: Awaited<ReturnType<typeof listUserHistory>> | null; error: string | null }> {
   try {
     const auth = await getAuthContext();
     if (!isSignedIn(auth)) return { data: [], error: null };
-    const data = await listUserHistory(auth.userId, z.number().int().min(1).max(100).parse(limit));
+    const data = await listUserHistory(
+      auth.userId,
+      z.enum(['dashboard', 'chat']).parse(kind),
+      z.number().int().min(1).max(100).parse(limit)
+    );
     return { data, error: null };
   } catch (error) {
     return { data: null, error: getErrorMessage(error) };

@@ -19,8 +19,7 @@ export function sanitizePromptInput(input: string): string {
     .replace(/ignore\s+previous\s+instructions/gi, '[FILTERED]')
     .replace(/you\s+are\s+now/gi, '[FILTERED]')
     .replace(/developer\s+mode/gi, '[FILTERED]')
-    .trim()
-    .slice(0, 4000);
+    .trim();
 }
 
 export function sanitizePromptPayload<T>(value: T): T {
