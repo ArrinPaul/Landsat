@@ -105,11 +105,12 @@ export default function AdminActivityPage() {
           <SelectContent>
             <SelectItem value="all">All Events</SelectItem>
             <SelectItem value="login">Login</SelectItem>
+            <SelectItem value="login_failed">Failed Login</SelectItem>
             <SelectItem value="signup">Signup</SelectItem>
-            <SelectItem value="password_reset_requested">Password Reset Requested</SelectItem>
+            <SelectItem value="profile_updated">Profile Updated</SelectItem>
+            <SelectItem value="password_changed">Password Changed</SelectItem>
+            <SelectItem value="email_changed">Email Changed</SelectItem>
             <SelectItem value="admin_updated_account">Admin Updated Account</SelectItem>
-            <SelectItem value="started_metrics_computation">Started Metrics Computation</SelectItem>
-            <SelectItem value="deleted_account">Deleted Account</SelectItem>
           </SelectContent>
         </Select>
       </div>

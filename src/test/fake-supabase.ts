@@ -22,6 +22,10 @@ export function createFakeSupabase() {
         filters.push((row) => row[column] === value);
         return query;
       },
+      lt: (column: string, value: string) => {
+        filters.push((row) => row[column] < value);
+        return query;
+      },
       insert: (row: Row) => {
         run = () => {
           if (table === 'users' && rows.some((r) => r.email === row.email)) {

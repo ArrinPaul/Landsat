@@ -27,6 +27,45 @@ const JOBS_TABLE = 'analysis_jobs';
 const memoryJobs = (globalThis as any).memoryJobs || new Map<string, any>();
 (globalThis as any).memoryJobs = memoryJobs;
 
+/** Jobs this process is working on. */
+const runningJobs: Set<string> = ((globalThis as any).runningJobs ??= new Set<string>());
+/** Far longer than any analysis takes; an older pending job was abandoned. */
+const JOB_EXPIRES_MS = 10 * 60_000;
+const INTERRUPTED = 'The analysis was interrupted by a server restart. Please run it again.';
+
+type JobOutcome =
+  | { status: 'completed'; data: unknown; completed_at: string }
+  | { status: 'error'; error: string; failed_at: string };
+
+async function saveJob(jobId: string, outcome: JobOutcome): Promise<void> {
+  if (!memoryJobs.has(jobId)) {
+    const { error } = await getSupabase().from(JOBS_TABLE).update(outcome).eq('id', jobId);
+    if (!error) return;
+    logger.error('metrics_job_save_failed', {
+      scope: 'ai.flows.compute-metrics',
+      jobId,
+      error: redactSensitive(error.message),
+    });
+  }
+  // The page can still read the outcome from this process.
+  memoryJobs.set(jobId, outcome);
+}
+
+/** Works on a job in the background. */
+function runJob(jobId: string, input: ComputeMetricsInput): void {
+  runningJobs.add(jobId);
+  enqueueJob(() => computeMetricsFlow(input, jobId))
+    .catch((e: unknown) => {
+      logger.error('metrics_background_flow_failed', {
+        scope: 'ai.flows.compute-metrics',
+        jobId,
+        queueDepth: queueDepth(),
+        error: redactSensitive(e instanceof Error ? e.message : String(e)),
+      });
+    })
+    .finally(() => runningJobs.delete(jobId));
+}
+
 const DataPointSchema = z.object({
   date: z.string(),
   value: z.number().nullable(),
@@ -159,10 +198,16 @@ export type JobResultOutput = z.infer<typeof JobResultOutputSchema>;
 export async function startMetricsComputation(
   input: ComputeMetricsInput
 ): Promise<StartComputationOutput> {
-  const jobId = `job-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+  const jobId = `job-${crypto.randomUUID()}`;
 
   try {
     const supabase = getSupabase();
+    // Jobs nobody came back for would otherwise stay "pending" forever.
+    await supabase
+      .from(JOBS_TABLE)
+      .update({ status: 'error', error: INTERRUPTED, failed_at: new Date().toISOString() })
+      .eq('status', 'pending')
+      .lt('created_at', new Date(Date.now() - JOB_EXPIRES_MS).toISOString());
     // Initialize job in Supabase
     const { error: insertError } = await supabase.from(JOBS_TABLE).insert({
       id: jobId,
@@ -179,15 +224,7 @@ export async function startMetricsComputation(
     memoryJobs.set(jobId, { status: 'pending', input });
   }
 
-  // Do not await this. Let it run in the background.
-  enqueueJob(() => computeMetricsFlow(input, jobId)).catch((e: unknown) => {
-    logger.error('metrics_background_flow_failed', {
-      scope: 'ai.flows.compute-metrics',
-      jobId,
-      queueDepth: queueDepth(),
-      error: redactSensitive(e instanceof Error ? e.message : String(e)),
-    });
-  });
+  runJob(jobId, input);
 
   return { jobId };
 }
@@ -207,11 +244,10 @@ export async function getMetricsResult(jobId: string): Promise<JobResultOutput> 
       .from(JOBS_TABLE)
       .select('*')
       .eq('id', jobId)
-      .single();
+      .maybeSingle();
 
-    if (error || !job) {
-      return { status: 'error', error: 'Job not found.' };
-    }
+    if (error) throw new Error(error.message);
+    if (!job) return { status: 'error', error: 'Job not found.' };
 
     if (job.status === 'completed') {
       return { status: 'completed', result: job.data };
@@ -221,6 +257,14 @@ export async function getMetricsResult(jobId: string): Promise<JobResultOutput> 
       return { status: 'error', error: job.error };
     }
 
+    if (!runningJobs.has(jobId)) {
+      if (Date.now() - Date.parse(job.created_at) > JOB_EXPIRES_MS) {
+        return { status: 'error', error: INTERRUPTED };
+      }
+      // The server restarted while this job ran, so do it again from its saved input.
+      // shortcut: with several server instances both would run it; add a claim column then.
+      runJob(jobId, job.input);
+    }
     return { status: 'pending' };
   } catch (error: any) {
     const safeError = redactSensitive(error?.message || String(error));
@@ -229,7 +273,8 @@ export async function getMetricsResult(jobId: string): Promise<JobResultOutput> 
       jobId,
       error: safeError,
     });
-    return { status: 'error', error: `Failed to fetch job status: ${safeError}` };
+    // Not a verdict on the job: the page asks again.
+    throw new Error('Could not check the analysis.');
   }
 }
 
@@ -956,45 +1001,17 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
       changeHeatmap,
     };
 
-    if (memoryJobs.has(jobId)) {
-      memoryJobs.set(jobId, {
-        status: 'completed',
-        data: finalResult,
-        completed_at: new Date().toISOString(),
-      });
-    } else {
-      const supabase = getSupabase();
-      await supabase
-        .from(JOBS_TABLE)
-        .update({
-          status: 'completed',
-          data: finalResult,
-          completed_at: new Date().toISOString(),
-        })
-        .eq('id', jobId);
-    }
+    await saveJob(jobId, {
+      status: 'completed',
+      data: finalResult,
+      completed_at: new Date().toISOString(),
+    });
   } catch (error: any) {
     console.error(`Error in computeMetricsFlow for job ${jobId}:`, error);
-    try {
-      if (memoryJobs.has(jobId)) {
-        memoryJobs.set(jobId, {
-          status: 'error',
-          error: error.message || 'An unknown error occurred during computation.',
-          failed_at: new Date().toISOString(),
-        });
-      } else {
-        const supabase = getSupabase();
-        await supabase
-          .from(JOBS_TABLE)
-          .update({
-            status: 'error',
-            error: error.message || 'An unknown error occurred during computation.',
-            failed_at: new Date().toISOString(),
-          })
-          .eq('id', jobId);
-      }
-    } catch (dbError) {
-      console.error('Critical: Failed to update error status in Supabase:', dbError);
-    }
+    await saveJob(jobId, {
+      status: 'error',
+      error: error.message || 'An unknown error occurred during computation.',
+      failed_at: new Date().toISOString(),
+    });
   }
 };

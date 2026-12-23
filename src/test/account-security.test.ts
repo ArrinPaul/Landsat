@@ -132,7 +132,7 @@ describe('signed-out visitors', () => {
     await saveUserPreferencesAction({ language: 'hi' });
     expect(fake.tables.user_history ?? []).toEqual([]);
     expect(fake.tables.user_preferences ?? []).toEqual([]);
-    expect((await listUserHistoryAction()).data).toEqual([]);
+    expect((await listUserHistoryAction('chat', 20)).data).toEqual([]);
     expect((await getUserPreferencesAction()).data).toBeNull();
   });
 

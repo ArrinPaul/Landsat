@@ -127,7 +127,7 @@ flowchart LR
     Q --> DB
 ```
 
-- **Server Actions** in `src/lib/actions.ts` are the main API. Every action goes through one wrapper that validates and sanitizes input, requires an account (except the public chat), applies a rate limit, retries with backoff and redacts errors.
+- **Server Actions** in `src/lib/actions.ts` are the main API. Every action goes through one wrapper that validates and sanitizes input, requires an account (except the public chat), applies a rate limit and redacts errors. Retries happen once, inside the AI providers and data sources.
 - **Earth Engine jobs** are started and then polled by job ID, so the UI never blocks. Results are stored in the `analysis_jobs` table, with an in-memory fallback when Supabase is unavailable.
 - **AI flows** in `src/ai/flows/` fetch the measurements first, put them in one prompt, and send that same prompt to whichever provider answers. If a measurement cannot be fetched, the tool reports an error and never fills in a value.
 
@@ -250,7 +250,7 @@ The app's API is a set of Next.js Server Actions in `src/lib/actions.ts`, valida
 | `planCropsAction`, `suggestCropAction`, `getAdvancedCropAdviceAction`                                       | Crop planning and advice                          |
 | `scheduleIrrigationAction`, `predictSoilMoistureAction`, `predictCropYieldAction`                           | Irrigation, soil moisture and yield               |
 | `analyzeDroughtAndFloodRiskAction`, `runScenarioAnalysisAction`                                             | Hazard risk and what-if analysis                  |
-| `generateTimelapseVideoAction`, `textToSpeechAction`, `chatbotAction`                                       | Timelapse, speech and chat                        |
+| `chatbotAction`, `textToSpeechAction`                                                                       | Chat, and reading a reply aloud on request        |
 | `saveUserPreferencesAction`, `getUserPreferencesAction`, `appendUserHistoryAction`, `listUserHistoryAction` | Preferences and history                           |
 
 Auth, profile and admin features use conventional route handlers under `src/app/api/` (`auth/*`, `profile/*`, `onboarding`, `admin/*`).
@@ -263,7 +263,8 @@ Auth, profile and admin features use conventional route handlers under `src/app/
 - **Prompt sanitizing.** Input is stripped of prompt-delimiter tags and common jailbreak phrases and capped at 4000 characters before it reaches an AI model.
 - **Secret redaction.** Error messages and logs have bearer tokens, API keys and long token-like strings removed.
 - **Validation.** Server actions parse their input with Zod, including coordinate ranges.
-- **Rate limiting.** Each user, IP and action is limited to 15 requests per minute. The limiter is in memory, so it is per server instance and resets on restart.
+- **Rate limiting.** Each action allows 15 requests per minute per account, or per IP address when signed out. Checking on a running analysis allows 120. Counts are kept in the database, so they survive a restart; if the database cannot be reached, the server counts in memory.
+- **Analyses and restarts.** An analysis that was running when the server restarted is started again the next time its page asks for the result. After 10 minutes without a result it is marked as failed.
 - **Supply chain.** CI runs `npm audit` and fails on critical findings in production packages; high ones are listed in the log.
 
 ## Testing

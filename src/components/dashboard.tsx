@@ -85,11 +85,12 @@ export function Dashboard() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
 
   useEffect(() => {
+    // Read first: the effect below saves the still empty list over it.
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
     void (async () => {
-      const remoteHistory = await listUserHistoryAction(20);
+      const remoteHistory = await settle(listUserHistoryAction('dashboard', 10));
       if (remoteHistory.data && remoteHistory.data.length > 0) {
         const restoredRemote = remoteHistory.data
-          .filter((item) => item.kind === 'dashboard')
           .map((item) => {
             const payload = item.payload as Record<string, string | undefined>;
             return {
@@ -116,7 +117,6 @@ export function Dashboard() {
         return;
       }
 
-      const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
       if (!raw) {
         return;
       }
@@ -184,6 +184,8 @@ export function Dashboard() {
       if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
 
       const pollStartTime = Date.now();
+      const MAX_FAILED_POLLS = 6; // 30 seconds, longer than a redeploy's switch-over
+      let failedPolls = 0;
       const POLLING_TIMEOUT = 120000; // 2 minutes
 
       pollingTimeoutRef.current = setTimeout(() => {
@@ -201,7 +203,6 @@ export function Dashboard() {
         const elapsedTime = Date.now() - pollStartTime;
         setProgress(Math.min(95, (elapsedTime / POLLING_TIMEOUT) * 100)); // Cap progress at 95% until completion
 
-        // One lost poll is not a failed analysis: the next one asks again.
         const response = await getMetricsResultAction(
           jobId,
           parseFloat(currentLat),
@@ -210,7 +211,9 @@ export function Dashboard() {
           formatISO(currentDateRangeFrom, { representation: 'date' }),
           formatISO(currentDateRangeTo, { representation: 'date' })
         ).catch(() => null);
-        if (!response) return;
+        // A lost or refused check is not a failed analysis: ask again before giving up.
+        failedPolls = response?.data ? 0 : failedPolls + 1;
+        if (!response || (response.error && failedPolls < MAX_FAILED_POLLS)) return;
 
         if (response.data) {
           if (response.data.status === 'completed') {

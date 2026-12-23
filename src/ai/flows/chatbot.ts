@@ -10,7 +10,6 @@
 
 import { z } from 'genkit';
 import { ChatMessageSchema } from '@/lib/types';
-import { generateAudio } from '@/ai/flows/text-to-speech';
 import { generateText } from '@/ai/ai-utils';
 import { logger } from '@/lib/logger';
 import { redactSensitive } from '@/lib/security';
@@ -27,10 +26,6 @@ export type ChatbotInput = z.infer<typeof ChatbotInputSchema>;
 
 const ChatbotOutputSchema = z.object({
   response: z.string().describe("The chatbot's response to the user."),
-  audioDataUri: z
-    .string()
-    .optional()
-    .describe('The generated audio for the response, as a data URI in WAV format.'),
 });
 export type ChatbotOutput = z.infer<typeof ChatbotOutputSchema>;
 
@@ -58,24 +53,7 @@ export async function chatbot(input: ChatbotInput): Promise<ChatbotOutput> {
       throw new Error('The AI model did not return a response.');
     }
 
-    // Generate audio for the response (non-blocking, with fallback)
-    let audioDataUri: string | undefined;
-    try {
-      audioDataUri = await generateAudio(textResponse);
-    } catch (audioError) {
-      logger.warn('chatbot_audio_generation_failed', {
-        scope: 'ai.flows.chatbot',
-        error: redactSensitive(
-          audioError instanceof Error ? audioError.message : String(audioError)
-        ),
-      });
-      // Continue without audio - it's optional
-    }
-
-    return {
-      response: textResponse,
-      audioDataUri,
-    };
+    return { response: textResponse };
   } catch (error: any) {
     logger.error('chatbot_flow_failed', {
       scope: 'ai.flows.chatbot',
@@ -91,7 +69,6 @@ export async function chatbot(input: ChatbotInput): Promise<ChatbotOutput> {
     ) {
       return {
         response: "I'm currently experiencing high demand. Please try again in a moment. 🙏",
-        audioDataUri: undefined,
       };
     }
 

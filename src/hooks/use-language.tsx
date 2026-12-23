@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import english from '@/locales/en.json';
 import { getUserPreferencesAction, saveUserPreferencesAction } from '@/lib/actions';
+import { settle } from '@/lib/utils';
 
 // Define the shape of the context
 interface LanguageContextType {
@@ -26,7 +27,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
   useEffect(() => {
     void (async () => {
-      const remote = await getUserPreferencesAction();
+      const remote = await settle(getUserPreferencesAction());
       if (remote.data?.language) {
         setLanguage(remote.data.language);
         return;
@@ -67,7 +68,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   const handleSetLanguage = (lang: string) => {
     setLanguage(lang);
     window.localStorage.setItem('earth-insights.language', lang);
-    void saveUserPreferencesAction({ language: lang });
+    void settle(saveUserPreferencesAction({ language: lang }));
   };
 
   return (
