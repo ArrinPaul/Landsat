@@ -31,9 +31,16 @@ describe('csv helpers', () => {
       throw new Error(parsed.error);
     }
 
-    expect(parsed).toHaveLength(2);
-    expect(parsed[0]).toEqual({ date: '2026-01-01', value: 0.55 });
-    expect(parsed[1]).toEqual({ date: '2026-01,02', value: 0.61 });
+    expect(parsed).toEqual([{ date: '2026-01-01', value: 0.55 }]);
+  });
+
+  it('rejects dates that are impossible or ambiguous, and drops the time', () => {
+    expect(parseCsv('date,value\n2026-02-31,1\n05/06/2026,1\nsoon,1', t)).toEqual({
+      error: 'dashboard.csv.error.parse',
+    });
+    expect(parseCsv('date,value\n2026-02-28T23:30:00Z,1', t)).toEqual([
+      { date: '2026-02-28', value: 1 },
+    ]);
   });
 
   it('escapes formula-like values during csv generation', () => {

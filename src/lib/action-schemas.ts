@@ -34,7 +34,15 @@ export const ComputeMetricsInputActionSchema = CoordinatesSchema.extend({
   // interest; `latitude`/`longitude` are still used as the centroid for point-based lookups
   // (weather, satellite pass) elsewhere.
   polygon: PolygonRingSchema.optional(),
-});
+})
+  .refine((input) => input.startDate < input.endDate, {
+    message: 'The end date must be after the start date',
+    path: ['endDate'],
+  })
+  .refine((input) => Date.parse(input.startDate) < Date.now(), {
+    message: 'The start date is in the future',
+    path: ['startDate'],
+  });
 
 export const GeocodeActionSchema = z.object({
   query: z.string().min(2).max(200),

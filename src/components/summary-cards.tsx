@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowUp, ArrowDown, Building, AreaChart, Droplets } from 'lucide-react';
 import type { LandCoverAnalysis } from '@/lib/types';
+import { formatArea } from '@/lib/utils';
 import { useLanguage } from '@/hooks/use-language';
 
 interface SummaryCardsProps {
@@ -41,7 +42,7 @@ export function SummaryCards({ landCover }: SummaryCardsProps) {
           <AreaChart className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{landCover.vegetation.endArea.toFixed(2)} km²</div>
+          <div className="text-2xl font-bold">{formatArea(landCover.vegetation.endArea)}</div>
           <ChangeIndicator value={landCover.vegetation.percentageChange} />
         </CardContent>
       </Card>
@@ -51,7 +52,7 @@ export function SummaryCards({ landCover }: SummaryCardsProps) {
           <Droplets className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{landCover.water.endArea.toFixed(2)} km²</div>
+          <div className="text-2xl font-bold">{formatArea(landCover.water.endArea)}</div>
           <ChangeIndicator value={landCover.water.percentageChange} />
         </CardContent>
       </Card>
@@ -61,7 +62,7 @@ export function SummaryCards({ landCover }: SummaryCardsProps) {
           <Building className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{landCover.builtUp.endArea.toFixed(2)} km²</div>
+          <div className="text-2xl font-bold">{formatArea(landCover.builtUp.endArea)}</div>
           <ChangeIndicator value={landCover.builtUp.percentageChange} />
         </CardContent>
       </Card>

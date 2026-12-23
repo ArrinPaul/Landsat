@@ -24,8 +24,9 @@ export function analysisToGeoJson(result: AnalysisResult, properties: Record<str
   };
 }
 
-/** Dates of the first and last satellite image actually used. */
-export function imageDates(result: AnalysisResult): { first?: string; last?: string } {
-  const dates = result.timeSeries.NDVI.map((point) => point.date.slice(0, 10));
-  return { first: dates[0], last: dates[dates.length - 1] };
+/** The periods compared at the start and end, as text. */
+export function comparedPeriods(result: AnalysisResult): { first?: string; last?: string } {
+  const text = (p?: { from: string; to: string }) =>
+    p && (p.from === p.to ? p.from : `${p.from} to ${p.to}`);
+  return { first: text(result.periods?.start), last: text(result.periods?.end) };
 }

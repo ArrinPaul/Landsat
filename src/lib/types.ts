@@ -112,8 +112,9 @@ export interface LandCoverAnalysis {
   water: LandCoverChangeStat;
   builtUp: LandCoverChangeStat;
   other: LandCoverChangeStat;
-  beforeMapUrl: string;
-  afterMapUrl: string;
+  /** null when Earth Engine could not make the picture. */
+  beforeMapUrl: string | null;
+  afterMapUrl: string | null;
   /** Optional sub-meter true-color NAIP thumbnail (US coverage only). */
   highResMapUrl?: string;
 }
@@ -146,6 +147,8 @@ export interface HistoricalDataPoint {
 }
 
 export interface AnalysisResult {
+  /** The days compared at each end. */
+  periods?: Record<'start' | 'end', { from: string; to: string }>;
   latitude?: number;
   longitude?: number;
   satelliteSource?: SatelliteSource;
@@ -159,8 +162,8 @@ export interface AnalysisResult {
     mask: number[];
     width: number;
     height: number;
-    /** Share of the images that was cloud-free, 0-1. null when the source does not report it. */
-    cloudFreeShare: number | null;
+    /** Share of the area visible at both the start and the end, 0 to 1. */
+    cloudFreeShare: number;
   };
   changeHeatmap?: {
     grid: number[];

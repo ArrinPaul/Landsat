@@ -27,7 +27,7 @@ How Earth Insights turns satellite imagery into numbers: which scenes are used, 
 ```mermaid
 flowchart LR
     I[Location, dates,<br/>source, radius or polygon] --> A[Area of interest §2]
-    A --> C[Image collection<br/>+ cloud filter §3]
+    A --> C[Image collection<br/>+ cloud mask §3]
     C --> R[Reflectance scaling §4]
     R --> X[Indices §5]
     X --> T[Time series §6]
@@ -63,11 +63,11 @@ Here $\bar\phi$ is the polygon's mean latitude. This is a cheap approximation th
 | `landsat`   | `LANDSAT/LC09/C02/T1_L2` merged with `LANDSAT/LC08/C02/T1_L2` |    30 m    | `CLOUD_COVER` < 75             |
 | `modis`     | `MODIS/061/MOD09GA`                                           |   500 m    | none                           |
 
-Scenes are kept if they overlap the area of interest and fall within the chosen date range. The cloud threshold is a scene-level filter, not a per-pixel mask. A scene with 70% cloud cover is kept. If no scene survives, the job fails with a "no valid satellite imagery" error.
+Scenes are kept if they overlap the area of interest and fall within the chosen date range. The threshold removes mostly cloudy scenes. In the scenes that remain, every pixel under cloud, thin cloud or cloud shadow is then removed with the satellite's own quality band: `SCL` for Sentinel-2, `QA_PIXEL` for Landsat and `state_1km` for MODIS. If no scene survives, the job fails with a "no valid satellite imagery" error.
 
 ## 4. Reflectance scaling
 
-Landsat and MODIS surface-reflectance bands are stored as scaled integers and are converted before any index is computed:
+Surface-reflectance bands are stored as scaled integers and are converted before any index is computed:
 
 $$\rho = \text{DN}\cdot s + o$$
 
@@ -75,7 +75,7 @@ $$\rho = \text{DN}\cdot s + o$$
 | :--------------------------- | :----------: | :----------: |
 | Landsat Collection 2 Level 2 |  0.0000275   |     −0.2     |
 | MODIS MOD09GA                |    0.0001    |      0       |
-| Sentinel-2 SR                | none applied | none applied |
+| Sentinel-2 SR                |    0.0001    |      0       |
 
 Because the indices are ratios, scaling matters mainly for the Landsat offset and for reflectance values shown on their own.
 
@@ -107,7 +107,7 @@ Note the NDWI definition here, green against NIR, is the McFeeters form for open
 
 ## 6. Time series
 
-Each scene in the collection produces one data point per index and band:
+Each scene in the collection produces one data point per index and band. Scenes that are cloudy over the measured point or polygon are skipped:
 
 - **Polygon:** the mean of the pixels inside the polygon.
 - **Circle:** the value at the **centre point**, not the mean over the circle. The code notes this is cheaper and representative enough for a small area.
@@ -139,7 +139,7 @@ This is a transparent threshold classifier. It is not a trained model, and its t
 
 ## 8. Change detection
 
-The analysis compares two images: the **most recent** scene in the period and the **first** scene returned by the collection. Land-cover areas $A_c$ are computed for both.
+The analysis compares the **start** and the **end** of the chosen range. Each end covers a third of the range, from 1 up to 30 days, and is the per-pixel **median** of the cloud-free views in those days. The dates of both periods are shown with the result. Only pixels visible in both periods are counted, so a cloud can never look like a change. If less than half of the area is visible in both, the analysis stops with an explanation instead of reporting areas. Land-cover areas $A_c$ are computed for both periods.
 
 For each class, the app reports:
 
@@ -147,17 +147,17 @@ $$\Delta A_c = A_c^{\text{end}} - A_c^{\text{start}},\qquad \%\Delta_c = \frac{A
 
 Special cases follow `getPercentageChange`: if the starting area is 0, the result is 100% when the end area is positive and 0% otherwise, and the percentage is clamped to ±1,000,000.
 
-**Change-magnitude grid.** For each cell of the same coarse grid, the app computes the mean absolute difference of the three indices between the end and start images:
+**Change-magnitude grid.** For each cell of the same coarse grid, the app computes the mean absolute difference of the three indices between the end and start periods. Cells hidden by cloud are left empty:
 
 $$m = \frac{|\Delta\text{NDVI}| + |\Delta\text{NDWI}| + |\Delta\text{NDBI}|}{3}$$
 
 **Index trends** passed to the AI summary compare the first and last point of each index series. A change above +0.05 is labelled _increasing_, below −0.05 _decreasing_, and anything in between _stable_.
 
-Only two scenes are compared, so a cloudy, hazy or off-season start or end scene can produce a change that does not reflect real land-cover shift. Choose date ranges with that in mind.
+Only two periods are compared, so crop seasons can produce a change that is not a lasting land-cover shift. Compare the same months of different years to avoid that.
 
 ## 9. Ground-truth comparison
 
-You can upload a CSV with `date` and `value` columns. Rows with a non-numeric value or no date are dropped.
+You can upload a CSV with `date` and `value` columns. Dates must be written year first (`yyyy-mm-dd`). Rows with another date format, an impossible date or a non-numeric value are dropped.
 
 Each ground-truth row is matched to the satellite **NDVI** series by **exact calendar date** (`yyyy-MM-dd`). Rows with no satellite observation on that exact date are excluded. The matched pairs are drawn as a scatter plot, with the ground value on the x axis and the satellite NDVI on the y axis.
 
@@ -168,7 +168,7 @@ No correlation, $R^2$ or regression line is computed, and matching ignores the d
 - **Weather history:** Open-Meteo's archive API provides daily mean temperature and daily precipitation sums for the chosen period. They are shown beside the index chart.
 - **Forecast and soil:** the Predict tools use Open-Meteo forecasts, plus its modelled soil moisture. Soil type comes from ISRIC SoilGrids. Annual rainfall and temperature are cross-checked against NASA POWER.
 - **Geocoding:** place names are resolved with OpenStreetMap's Nominatim.
-- **No historical baseline.** The change summary compares the first and last image only. It is not given a long-term average.
+- **No historical baseline.** The change summary compares the start and end periods only. It is not given a long-term average.
 
 **Drought and flood risk** is calculated by fixed rules, with no AI, from the last 12 months of rain divided by the 1991-2020 yearly average, and the current topsoil moisture (dry below 20%, wet above 40%):
 
@@ -197,19 +197,16 @@ Inputs are sanitized before they reach a model, and outputs are validated agains
 ## 12. Reliability: retries and image quality
 
 - **Earth Engine retries:** each evaluation is retried up to 3 times with growing delays of 1.5 s, 3 s and 4.5 s. The heavy computations run as separate evaluations, so one timeout does not discard the others.
-- **Cloud-free imagery** shown with the map is the cloud-free fraction of the scenes:
-
-$$\text{cloud-free share} = \mathrm{clamp}\!\left(1 - \frac{\overline{\text{cloud}\%}}{100},\ 0,\ 1\right)$$
-
-where the cloud value is the mean scene-level cloud percentage over the collection. It measures **input quality**, not classifier accuracy. It is not shown for MODIS, which does not report cloud cover here.
+- **Area visible** shown with the map is the share of the area seen without cloud in both compared periods. It measures **input quality**, not classifier accuracy.
+- **Pictures** are optional. If Earth Engine cannot make one, the measurements are still shown.
 
 - **Job concurrency:** by default 2 Earth Engine jobs run at once per server instance (`JOB_QUEUE_CONCURRENCY`).
 
 ## 13. Assumptions and limitations
 
 - **Generic thresholds.** NDVI > 0.2, NDWI > 0 and NDBI > 0 are common rules of thumb. They misclassify some surfaces, for example shadows or wet soil as water, dry crops as built-up, and bare rock as built-up.
-- **Two-scene change.** Change compares only the first and last scene. It is not a trend fit and it is sensitive to cloud, haze and season.
-- **Scene-level cloud filter.** A scene can pass the filter and still have clouds over your area of interest.
+- **Two-period change.** Change compares only the start and end periods. It is not a trend fit and it is sensitive to season.
+- **Cloud masks are not perfect.** The quality bands can miss thin haze.
 - **Centre-point time series for circles.** A single pixel can be unrepresentative of a larger radius.
 - **Resolution varies a lot.** MODIS at 500 m is unsuitable for field-scale questions. Sentinel-2 at 10 m is the best default.
 - **`bestEffort` coarsening.** Large areas may be computed at a coarser scale than the native pixel size.

@@ -32,6 +32,18 @@ function parseCsvLine(line: string): string[] {
   return values;
 }
 
+/** A calendar day as YYYY-MM-DD, or null when the text is not a real date. */
+function toIsoDay(text: string | undefined): string | null {
+  if (!text) return null;
+  // Only year-first dates: 05/06/2025 is 5 June in India and 6 May in the US.
+  const day = text.match(/^(\d{4}-\d{2}-\d{2})(?:$|[T ])/)?.[1];
+  const parsed = new Date(`${day}T00:00Z`);
+  // 2025-02-31 would otherwise become 3 March.
+  return day && !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day)
+    ? day
+    : null;
+}
+
 export function parseCsv(
   csvText: string,
   t: (key: string) => string
@@ -46,15 +58,13 @@ export function parseCsv(
       return { error: t('dashboard.csv.error.columns') };
     }
 
-    return rows
-      .map((row) => {
-        const columns = parseCsvLine(row);
-        return {
-          date: columns[dateIndex],
-          value: parseFloat(columns[valueIndex]),
-        };
-      })
-      .filter((p) => !isNaN(p.value) && p.date);
+    const points = rows.flatMap((row) => {
+      const columns = parseCsvLine(row);
+      const date = toIsoDay(columns[dateIndex]);
+      const value = Number.parseFloat(columns[valueIndex]);
+      return date && Number.isFinite(value) ? [{ date, value }] : [];
+    });
+    return points.length > 0 ? points : { error: t('dashboard.csv.error.parse') };
   } catch {
     return { error: t('dashboard.csv.error.parse') };
   }

@@ -16,7 +16,8 @@ async function fetchRealWeatherData(latitude: number, longitude: number) {
     longitude,
     current: ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m', 'weather_code'],
     hourly: ['temperature_2m', 'weather_code'],
-    forecastDays: 1,
+    // Two days, so the next 12 hours exist even late in the evening.
+    forecastDays: 2,
   });
 }
 
@@ -92,19 +93,19 @@ export async function getWeatherReport(
     summary: `Current conditions: ${currentWeather.description} with ${realWeatherData.current.temperature_2m.toFixed(1)}°C`,
   };
 
-  // Parse hourly forecast (next 12 hours)
-  const now = new Date();
-  for (let i = 0; i < Math.min(12, realWeatherData.hourly.time.length); i++) {
-    const hourTime = new Date(realWeatherData.hourly.time[i]);
-    if (hourTime > now) {
-      const hourWeather = getWeatherInfo(realWeatherData.hourly.weather_code[i]);
-      result.forecast.push({
-        time: hourTime.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }),
-        temperature: realWeatherData.hourly.temperature_2m[i],
-        conditions: hourWeather.description,
-        iconName: hourWeather.icon,
-      });
-    }
+  // Times are the location's own clock, without a zone, so compare them with the
+  // location's current time and never with the server's.
+  const { time, temperature_2m, weather_code } = realWeatherData.hourly;
+  const first = time.findIndex((hour) => hour > realWeatherData.current.time);
+  for (let i = first; first >= 0 && i < Math.min(first + 12, time.length); i++) {
+    const hourWeather = getWeatherInfo(weather_code[i]);
+    const hour = Number(time[i].slice(11, 13));
+    result.forecast.push({
+      time: `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`,
+      temperature: temperature_2m[i],
+      conditions: hourWeather.description,
+      iconName: hourWeather.icon,
+    });
   }
 
   verbose(

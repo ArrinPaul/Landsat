@@ -213,7 +213,7 @@ flowchart TD
 
 Models are set in `src/ai/genkit.ts` (Gemini) and `src/ai/providers.ts` (Groq tries `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, then `groq/compound`; HuggingFace uses `Qwen/Qwen2.5-72B-Instruct`). Model names change often, so check those files for the current values.
 
-Flows (`src/ai/flows/`): `compute-metrics`, `analyze-change`, `generate-insights`, `generate-report-summary`, `generate-timelapse-video`, `suggest-crop`, `get-advanced-crop-advice`, `plan-crops`, `schedule-irrigation`, `predict-soil-moisture`, `predict-crop-yield`, `analyze-drought-flood-risk`, `predict-satellite-pass`, `get-weather-report`, `suggest-coordinates`, `chatbot` and `text-to-speech`. Tools (`src/ai/tools/`) cover soil type, soil moisture, historical baseline, drought and flood data, and scenario analysis.
+Flows (`src/ai/flows/`): `compute-metrics`, `analyze-change`, `generate-insights`, `generate-report-summary`, `suggest-crop`, `get-advanced-crop-advice`, `plan-crops`, `schedule-irrigation`, `predict-soil-moisture`, `assess-growing-conditions`, `analyze-drought-flood-risk`, `predict-satellite-pass`, `get-weather-report`, `run-scenario-analysis`, `chatbot` and `text-to-speech`.
 
 Several predictions (soil moisture, yield, risk) are AI-generated estimates built on weather and location data. Treat them as decision support and not as measurements.
 

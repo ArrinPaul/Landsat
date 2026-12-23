@@ -9,7 +9,7 @@ import { MessageSquare, Send, X, Loader2, Bot, Mic, Volume2, Play, Pause } from 
 import { appendUserHistoryAction, chatbotAction, listUserHistoryAction } from '@/lib/actions';
 import type { ChatMessage } from '@/lib/types';
 import { CHAT_STORAGE_KEY } from '@/lib/local-data';
-import { cn } from '@/lib/utils';
+import { cn, settle } from '@/lib/utils';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/hooks/use-language';
@@ -70,7 +70,7 @@ export function Chatbot({ lat, lon }: { lat?: string; lon?: string }) {
 
   useEffect(() => {
     void (async () => {
-      const remote = await listUserHistoryAction(30);
+      const remote = await settle(listUserHistoryAction(30));
       const latestChat = remote.data?.find((item) => item.kind === 'chat');
       if (latestChat) {
         const payload = latestChat.payload as { messages?: MessageWithAudio[] };
@@ -103,7 +103,7 @@ export function Chatbot({ lat, lon }: { lat?: string; lon?: string }) {
     }
     const compact = messages.slice(-40);
     window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(compact));
-    void appendUserHistoryAction('chat', { messages: compact });
+    void settle(appendUserHistoryAction('chat', { messages: compact }));
   }, [messages]);
 
   const handleSend = useCallback(
@@ -118,15 +118,17 @@ export function Chatbot({ lat, lon }: { lat?: string; lon?: string }) {
       setInput('');
       setIsLoading(true);
 
-      const result = await chatbotAction({
-        // Text only: audio would push the request past the server's 1 MB limit.
-        messages: nextMessages.slice(-20).map(({ role, content }) => ({
-          role,
-          content: content.slice(0, 8000),
-        })),
-        latitude: lat ? parseFloat(lat) : undefined,
-        longitude: lon ? parseFloat(lon) : undefined,
-      });
+      const result = await settle(
+        chatbotAction({
+          // Text only: audio would push the request past the server's 1 MB limit.
+          messages: nextMessages.slice(-20).map(({ role, content }) => ({
+            role,
+            content: content.slice(0, 8000),
+          })),
+          latitude: lat ? parseFloat(lat) : undefined,
+          longitude: lon ? parseFloat(lon) : undefined,
+        })
+      );
 
       setIsLoading(false);
 

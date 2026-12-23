@@ -99,14 +99,22 @@ const ComputeMetricsOutputSchema = z.object({
   satelliteSource: SatelliteSourceSchema.optional(),
   radiusMeters: z.number().optional(),
   polygon: PolygonRingSchema.optional(),
+  /** The days compared at each end. */
+  periods: z
+    .object({
+      start: z.object({ from: z.string(), to: z.string() }),
+      end: z.object({ from: z.string(), to: z.string() }),
+    })
+    .optional(),
   timeSeries: timeSeriesSchema,
   landCover: z.object({
     vegetation: LandCoverChangeStatSchema,
     water: LandCoverChangeStatSchema,
     builtUp: LandCoverChangeStatSchema,
     other: LandCoverChangeStatSchema,
-    beforeMapUrl: z.string().url().describe('A data URI of the land cover map at the start date.'),
-    afterMapUrl: z.string().url().describe('A data URI of the land cover map at the end date.'),
+    /** null when the picture could not be made. */
+    beforeMapUrl: z.string().url().nullable(),
+    afterMapUrl: z.string().url().nullable(),
     highResMapUrl: z
       .string()
       .url()
@@ -122,7 +130,7 @@ const ComputeMetricsOutputSchema = z.object({
       mask: z.array(z.number().int()),
       width: z.number().int(),
       height: z.number().int(),
-      cloudFreeShare: z.number().nullable(),
+      cloudFreeShare: z.number(),
     })
     .optional(),
   changeHeatmap: z
@@ -245,14 +253,19 @@ interface SatelliteConfig {
   trueColor: { bands: [string, string, string]; min: number; max: number };
   cloudProperty?: string;
   cloudThreshold?: number;
-  // Optional Landsat-style scale/offset applied to raw DN before use (reflectance = DN * scale + offset).
-  reflectanceScale?: { scale: number; offset: number };
+  // Raw digital numbers become reflectance (roughly 0 to 1): DN * scale + offset.
+  reflectanceScale: { scale: number; offset: number };
+  // 1 where the pixel is usable, 0 under cloud, cloud shadow, cirrus or fill.
+  clearSky: (image: any) => any;
 }
 
 const SATELLITE_CONFIGS: Record<SatelliteSource, SatelliteConfig> = {
   // 10m/pixel, revisit ~5 days. Best default balance of resolution and revisit frequency.
   sentinel2: {
     scale: 10,
+    reflectanceScale: { scale: 0.0001, offset: 0 },
+    // Scene classification: 0 no data, 1 defective, 3 shadow, 8 and 9 cloud, 10 cirrus.
+    clearSky: (image) => image.select('SCL').remap([0, 1, 3, 8, 9, 10], [0, 0, 0, 0, 0, 0], 1),
     cloudProperty: 'CLOUDY_PIXEL_PERCENTAGE',
     cloudThreshold: 75,
     getCollection: (areaOfInterest, startDate, endDate) =>
@@ -275,13 +288,15 @@ const SATELLITE_CONFIGS: Record<SatelliteSource, SatelliteConfig> = {
       B12: 'B12',
     },
     indexBands: { ndvi: ['B8', 'B4'], ndwi: ['B3', 'B8'], ndbi: ['B11', 'B8'], nbr: ['B8', 'B12'] },
-    trueColor: { bands: ['B4', 'B3', 'B2'], min: 0, max: 3000 },
+    trueColor: { bands: ['B4', 'B3', 'B2'], min: 0, max: 0.3 },
   },
   // 30m/pixel, revisit ~8 days combining Landsat 8 + 9. Longest historical heritage of any
   // free optical archive, and adds a shortwave-infrared perspective Sentinel-2 also has but at
   // coarser native resolution.
   landsat: {
     scale: 30,
+    // QA_PIXEL bits 0-4: fill, dilated cloud, cirrus, cloud, cloud shadow.
+    clearSky: (image) => image.select('QA_PIXEL').bitwiseAnd(0b11111).eq(0),
     cloudProperty: 'CLOUD_COVER',
     cloudThreshold: 75,
     reflectanceScale: { scale: 0.0000275, offset: -0.2 },
@@ -312,6 +327,8 @@ const SATELLITE_CONFIGS: Record<SatelliteSource, SatelliteConfig> = {
   // the densest historical time-series of the three, useful for long-baseline trend context.
   modis: {
     scale: 500,
+    // state_1km bits 0-1: 0 is clear. Bit 2: cloud shadow. Bits 8-9: cirrus.
+    clearSky: (image) => image.select('state_1km').bitwiseAnd(0b1100000111).eq(0),
     getCollection: (areaOfInterest, startDate, endDate) =>
       ee
         .ImageCollection('MODIS/061/MOD09GA')
@@ -331,7 +348,7 @@ const SATELLITE_CONFIGS: Record<SatelliteSource, SatelliteConfig> = {
       ndbi: ['sur_refl_b06', 'sur_refl_b02'],
       nbr: ['sur_refl_b02', 'sur_refl_b07'],
     },
-    trueColor: { bands: ['sur_refl_b01', 'sur_refl_b04', 'sur_refl_b03'], min: 0, max: 3000 },
+    trueColor: { bands: ['sur_refl_b01', 'sur_refl_b04', 'sur_refl_b03'], min: 0, max: 0.3 },
     reflectanceScale: { scale: 0.0001, offset: 0 },
   },
 };
@@ -347,6 +364,38 @@ const SATELLITE_CONFIGS: Record<SatelliteSource, SatelliteConfig> = {
 function pickThumbDimension(areaDiameterMeters: number, nativeResolutionMeters: number): number {
   const idealPixels = (areaDiameterMeters * 2) / nativeResolutionMeters;
   return Math.round(Math.min(1024, Math.max(640, idealPixels)));
+}
+
+const NO_DATA = -1;
+/** With less than half the area visible, area totals say more about clouds than land. */
+const MIN_CLEAR_SHARE = 0.5;
+const DAY_MS = 86_400_000;
+
+const addDays = (day: string, count: number) =>
+  new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
+
+/** Days compared at each end: a third of the range, from 1 up to 30, so they never overlap. */
+function comparisonWindowDays(start: string, end: string): number {
+  const days = (Date.parse(end) - Date.parse(start)) / DAY_MS + 1;
+  return Math.min(30, Math.max(1, Math.floor(days / 3)));
+}
+
+/** A picture is a nice extra: if it cannot be made, the measurements still count. */
+function getThumbnailUrl(image: any, region: any, dimension: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    image.getThumbURL(
+      { dimensions: dimension, region, format: 'png' },
+      (url: string | null, error?: string) => {
+        if (error) {
+          logger.error('thumbnail_failed', {
+            scope: 'ai.flows.compute-metrics',
+            error: redactSensitive(String(error)),
+          });
+        }
+        resolve(url || null);
+      }
+    );
+  });
 }
 
 // Sub-meter true-color aerial imagery (USDA NAIP), US coverage only. Purely additive: when the
@@ -367,12 +416,7 @@ async function tryGetNaipThumbnail(
       .resample('bilinear')
       .visualize({ bands: ['R', 'G', 'B'], min: 0, max: 255 });
     const dim = pickThumbDimension(radiusMeters * 2, 1);
-    const url = vis.getThumbURL({
-      dimensions: `${dim}x${dim}`,
-      region: areaOfInterest,
-      format: 'png',
-    });
-    return url || null;
+    return await getThumbnailUrl(vis, areaOfInterest, dim);
   } catch (err) {
     logger.error('naip_thumbnail_failed', {
       scope: 'ai.flows.compute-metrics',
@@ -459,7 +503,9 @@ async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
     areaOfInterest = point.buffer(radiusMeters); // Tight, field-scale area of interest.
   }
 
-  let collection = config.getCollection(areaOfInterest, input.startDate, input.endDate);
+  // filterDate leaves out the end day, so ask for one more.
+  const lastDay = addDays(input.endDate, 1);
+  let collection = config.getCollection(areaOfInterest, input.startDate, lastDay);
   if (config.cloudProperty) {
     collection = collection.filter(ee.Filter.lt(config.cloudProperty, config.cloudThreshold));
   }
@@ -478,15 +524,12 @@ async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
   });
   const nativeBands = Object.values(config.bandMap).filter((b): b is string => !!b);
 
-  const applyScale = (image: any) => {
-    if (!config.reflectanceScale) return image;
-    const { scale, offset } = config.reflectanceScale;
-    const optical = image.select(nativeBands).multiply(scale).add(offset);
-    return image.addBands(optical, undefined, true);
-  };
+  const { scale: dnScale, offset: dnOffset } = config.reflectanceScale;
+  const applyScale = (image: any) =>
+    image.addBands(image.select(nativeBands).multiply(dnScale).add(dnOffset), undefined, true);
 
   const withMetrics = collection.map((rawImage: any) => {
-    const image = applyScale(rawImage);
+    const image = applyScale(rawImage).updateMask(config.clearSky(rawImage));
     const ndvi = image.normalizedDifference(config.indexBands.ndvi).rename('NDVI');
     const ndwi = image.normalizedDifference(config.indexBands.ndwi).rename('NDWI');
     const ndbi = image.normalizedDifference(config.indexBands.ndbi).rename('NDBI');
@@ -522,8 +565,59 @@ async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
       return ee.Feature(null, featureProps);
     });
 
-  const firstImage = withMetrics.sort('system:time_start', true).first();
-  const lastImage = withMetrics.sort('system:time_start', false).first();
+  // Compare the clear pixels of a short period at each end, not two single images: one
+  // cloudy scene used to turn farmland into "water".
+  const windowDays = comparisonWindowDays(input.startDate, input.endDate);
+  const periods = {
+    start: { from: input.startDate, to: addDays(input.startDate, windowDays - 1) },
+    end: { from: addDays(input.endDate, 1 - windowDays), to: input.endDate },
+  };
+  const composite = (images: any, period: { from: string; to: string }) =>
+    images.filterDate(period.from, addDays(period.to, 1)).median();
+
+  const [startCount, endCount] = await Promise.all(
+    [periods.start, periods.end].map((period) =>
+      evaluateWithRetry(
+        withMetrics.filterDate(period.from, addDays(period.to, 1)).size(),
+        'image count'
+      )
+    )
+  );
+  if (!startCount || !endCount) {
+    const { from, to } = startCount ? periods.end : periods.start;
+    throw new Error(
+      `No usable satellite image between ${from} and ${to}. Try a longer date range or another satellite.`
+    );
+  }
+
+  // Keep only pixels seen at both ends, so the two areas cover the same ground.
+  const startComposite = composite(withMetrics, periods.start);
+  const endComposite = composite(withMetrics, periods.end);
+  const seenAtBothEnds = startComposite
+    .select('NDVI')
+    .mask()
+    .and(endComposite.select('NDVI').mask());
+  const firstImage = startComposite.updateMask(seenAtBothEnds);
+  const lastImage = endComposite.updateMask(seenAtBothEnds);
+  const clearShare = await evaluateWithRetry(
+    seenAtBothEnds
+      .unmask(0)
+      .rename('seen')
+      .reduceRegion({
+        reducer: ee.Reducer.mean(),
+        geometry: areaOfInterest,
+        scale: config.scale,
+        bestEffort: true,
+        maxPixels: 1e9,
+      })
+      .get('seen'),
+    'clear-sky check'
+  );
+  if (typeof clearShare !== 'number' || clearShare < MIN_CLEAR_SHARE) {
+    throw new Error(
+      `Clouds hide too much of this area: only ${Math.round((clearShare || 0) * 100)}% was visible at both the start and the end. Try a longer or different date range.`
+    );
+  }
 
   // Grid scale for the classification/change-magnitude sample grids: aim for roughly a 20x20
   // grid across the area of interest, but never finer than the source's native pixel size.
@@ -531,9 +625,12 @@ async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
 
   // Real per-pixel land-cover classification grid for the end date, built from the
   // same NDVI/NDWI/NDBI thresholds used for the area stats below (0=other, 1=vegetation,
-  // 2=built-up, 3=water) - sampled at a coarse scale so it stays a small, fast payload.
+  // 2=built-up, 3=water, -1=no clear image) - sampled at a coarse scale so it stays a small, fast payload.
   const classImage = classifyLandCover(lastImage).reproject({ crs: 'EPSG:4326', scale: gridScale });
-  const classGridSample = classImage.sampleRectangle({ region: areaOfInterest, defaultValue: 0 });
+  const classGridSample = classImage.sampleRectangle({
+    region: areaOfInterest,
+    defaultValue: NO_DATA,
+  });
 
   // Real per-pixel change magnitude between the start and end images (mean absolute
   // difference across NDVI/NDWI/NDBI), sampled at the same grid - not a synthetic pattern.
@@ -544,7 +641,10 @@ async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
     .reduce(ee.Reducer.mean())
     .rename('changeMag')
     .reproject({ crs: 'EPSG:4326', scale: gridScale });
-  const changeGridSample = changeImage.sampleRectangle({ region: areaOfInterest, defaultValue: 0 });
+  const changeGridSample = changeImage.sampleRectangle({
+    region: areaOfInterest,
+    defaultValue: NO_DATA,
+  });
 
   // Split into separate evaluate() calls (rather than one combined ee.Dictionary) so a single
   // heavy computation timing out doesn't sink the whole job, and each piece can retry on its own.
@@ -555,7 +655,6 @@ async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
     regionGeoJSON,
     classGrid,
     changeGrid,
-    avgCloudyPct,
     highResMapUrl,
   ] = await Promise.all([
     evaluateWithRetry(chartData.toList(chartData.size()), 'time series evaluation'),
@@ -570,12 +669,6 @@ async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
     evaluateWithRetry(areaOfInterest, 'region geometry evaluation'),
     evaluateWithRetry(classGridSample.get('classId'), 'class grid evaluation'),
     evaluateWithRetry(changeGridSample.get('changeMag'), 'change grid evaluation'),
-    config.cloudProperty
-      ? evaluateWithRetry(
-          collection.aggregate_mean(config.cloudProperty),
-          'cloud percentage evaluation'
-        )
-      : Promise.resolve(null),
     tryGetNaipThumbnail(areaOfInterest, radiusMeters),
   ]);
 
@@ -588,53 +681,35 @@ async function runEeAnalysis(input: ComputeMetricsInput): Promise<any> {
   if (!regionGeoJSON) throw new Error('Could not evaluate the region geometry for map generation.');
 
   const result: any = {
+    periods,
+    clearShare,
     timeSeries,
     landCoverStart,
     landCoverEnd,
     regionGeoJSON,
     classGrid,
     changeGrid,
-    avgCloudyPct,
     satelliteSource: source,
     radiusMeters,
     polygon: input.polygon,
   };
   if (highResMapUrl) result.highResMapUrl = highResMapUrl;
 
-  const createTrueColorImage = (image: any) => {
-    // Bilinear resample instead of GEE's default nearest-neighbor: nearest-neighbor blows
-    // each native sensor pixel up into a hard, blocky square once the thumbnail resolution
-    // exceeds native resolution (always true for a tight, few-hundred-meter radius).
-    return image.resample('bilinear').visualize({
-      bands: config.trueColor.bands,
-      min: config.trueColor.min,
-      max: config.trueColor.max,
-      gamma: 1.4,
-    });
-  };
-
-  const beforeVis = createTrueColorImage(firstImage);
-  const afterVis = createTrueColorImage(lastImage);
-
-  // Match the requested thumbnail resolution to the source's native pixel size (~2x
-  // oversampled for smoothing headroom) instead of always asking for 512x512 - see
-  // pickThumbDimension for why that mismatch is what caused the pixelation.
-  const mapDim = pickThumbDimension(radiusMeters * 2, config.scale);
-  const mapDimensions = `${mapDim}x${mapDim}`;
-
-  result.beforeMapUrl = beforeVis.getThumbURL({
-    dimensions: mapDimensions,
-    region: result.regionGeoJSON,
-    format: 'png',
-  });
-  result.afterMapUrl = afterVis.getThumbURL({
-    dimensions: mapDimensions,
-    region: result.regionGeoJSON,
-    format: 'png',
-  });
-
-  if (!result.beforeMapUrl || !result.afterMapUrl)
-    throw new Error('Could not generate land cover map URLs.');
+  // Resample before compositing: a composite has no pixel grid of its own to smooth.
+  const smooth = collection.map((image: any) =>
+    applyScale(image).updateMask(config.clearSky(image)).resample('bilinear')
+  );
+  const dimension = pickThumbDimension(radiusMeters * 2, config.scale);
+  const thumbnail = (period: { from: string; to: string }) =>
+    getThumbnailUrl(
+      composite(smooth, period).visualize({ ...config.trueColor, gamma: 1.4 }),
+      regionGeoJSON,
+      dimension
+    );
+  [result.beforeMapUrl, result.afterMapUrl] = await Promise.all([
+    thumbnail(periods.start),
+    thumbnail(periods.end),
+  ]);
 
   return result;
 }
@@ -653,6 +728,7 @@ const classifyLandCover = (image: any) => {
   // classId: 0 = other, 1 = vegetation, 2 = built-up, 3 = water
   return ee
     .Image(0)
+    .updateMask(ndvi.mask())
     .where(vegetation, 1)
     .where(builtUp, 2)
     .where(water, 3)
@@ -726,6 +802,8 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
     };
 
     eeData.timeSeries.forEach((feature: any) => {
+      // Clouds hid the place on that day.
+      if (typeof feature.properties.NDVI !== 'number') return;
       const date = new Date(feature.properties['system:time_start']).toISOString();
       timeSeriesResult.NDVI.push({ date, value: feature.properties.NDVI ?? null });
       timeSeriesResult.NDWI.push({ date, value: feature.properties.NDWI ?? null });
@@ -836,17 +914,13 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
     const gridWidth = gridHeight > 0 ? classGrid[0].length : 0;
     const mask = classGrid.flat();
 
-    // Only Landsat and Sentinel-2 report cloud cover, so this stays unknown for MODIS.
-    const cloudFreeShare =
-      typeof eeData.avgCloudyPct === 'number' ? 1 - eeData.avgCloudyPct / 100 : null;
-
     const segmentationInference =
       gridWidth > 0 && gridHeight > 0
         ? {
             mask,
             width: gridWidth,
             height: gridHeight,
-            cloudFreeShare,
+            cloudFreeShare: eeData.clearShare,
           }
         : undefined;
 
@@ -857,10 +931,11 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
     const changeWidth = changeHeight > 0 ? rawChangeGrid[0].length : 0;
     const flatChange = rawChangeGrid.flat();
     const maxChange = flatChange.reduce((max, v) => Math.max(max, v), 0);
+    const relative = (v: number) => (v === NO_DATA ? NO_DATA : maxChange > 0 ? v / maxChange : 0);
     const changeHeatmap =
       changeWidth > 0 && changeHeight > 0
         ? {
-            grid: maxChange > 0 ? flatChange.map((v) => v / maxChange) : flatChange.map(() => 0),
+            grid: flatChange.map(relative),
             width: changeWidth,
             height: changeHeight,
           }
@@ -872,6 +947,7 @@ const computeMetricsFlow = async (input: ComputeMetricsInput, jobId: string) => 
       satelliteSource: eeData.satelliteSource,
       radiusMeters: eeData.radiusMeters,
       polygon: eeData.polygon,
+      periods: eeData.periods,
       timeSeries: timeSeriesResult,
       landCover: landCoverAnalysis,
       historicalWeather: historicalWeatherResult,

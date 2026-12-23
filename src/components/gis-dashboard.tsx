@@ -7,7 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { ImageWithLoader } from '@/components/image-with-loader';
 import type { AnalysisResult } from '@/lib/types';
-import { analysisToGeoJson, imageDates } from '@/lib/analysis-geometry';
+import { analysisToGeoJson, comparedPeriods } from '@/lib/analysis-geometry';
 import { downloadFile } from '@/lib/csv';
 import {
   Layers,
@@ -56,7 +56,7 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
       segmentation.mask,
       segmentation.width,
       segmentation.height,
-      (classId) => [CLASS_COLORS[classId] ?? CLASS_COLORS[0], 0.45]
+      (classId) => [CLASS_COLORS[classId] ?? 'none', classId < 0 ? 0 : 0.45]
     );
   }, [segmentation]);
 
@@ -73,13 +73,13 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
   const anomalyGrid = changeHeatmap?.grid ?? [];
   const anomalyGridWidth = changeHeatmap?.width ?? 0;
 
-  const { first: firstImage, last: lastImage } = imageDates(analysisResult);
+  const { first: startPeriod, last: endPeriod } = comparedPeriods(analysisResult);
 
   const handleExportGeoJson = () => {
     const geoJson = analysisToGeoJson(analysisResult, {
       location: locationLabel,
-      firstImage,
-      lastImage,
+      startPeriod,
+      endPeriod,
       vegetationChangePct: analysisResult.landCover.vegetation.percentageChange,
       waterChangePct: analysisResult.landCover.water.percentageChange,
       builtUpChangePct: analysisResult.landCover.builtUp.percentageChange,
@@ -181,13 +181,13 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                 <ArrowLeftRight className="h-4 w-4" />
                 Before / After Comparison
               </h3>
-              {typeof segmentation?.cloudFreeShare === 'number' && (
+              {segmentation && (
                 <Badge
                   variant="outline"
                   className="bg-blue-500/10 text-blue-600 border-blue-200"
-                  title="Share of the imagery used for this analysis that was cloud-free"
+                  title="Share of the area free of cloud at both the start and the end"
                 >
-                  Cloud-free imagery: {(segmentation.cloudFreeShare * 100).toFixed(0)}%
+                  Area visible: {(segmentation.cloudFreeShare * 100).toFixed(0)}%
                 </Badge>
               )}
             </div>
@@ -256,8 +256,8 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                 aria-label="Before and after comparison slider"
               />
               <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                <span>{firstImage ?? 'First image'}</span>
-                <span>{lastImage ?? 'Last image'}</span>
+                <span>{startPeriod ?? 'Start'}</span>
+                <span>{endPeriod ?? 'End'}</span>
               </div>
             </div>
           </div>
@@ -285,7 +285,11 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
                       style={{
                         backgroundColor: value > 0.1 ? `rgba(239, 68, 68, ${value})` : '#f3f4f6',
                       }}
-                      title={`Relative change intensity ${(value * 100).toFixed(1)}%`}
+                      title={
+                        value < 0
+                          ? 'No clear image'
+                          : `Relative change ${(value * 100).toFixed(0)}%`
+                      }
                     />
                   ))}
                 </div>

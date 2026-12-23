@@ -21,6 +21,7 @@ import { suggestCropAction, getAdvancedCropAdviceAction } from '@/lib/actions';
 import type { SuggestCropOutput, AdvancedCropAdvice } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { settle } from '@/lib/utils';
 import { useLanguage } from '@/hooks/use-language';
 import {
   Select,
@@ -80,7 +81,7 @@ export function CropAdvisorTabContent({ lat, lon, locationDesc }: CropAdvisorTab
       language: language,
     };
 
-    const response = await suggestCropAction(formData);
+    const response = await settle(suggestCropAction(formData));
 
     if (response.error) {
       toast({
@@ -110,13 +111,15 @@ export function CropAdvisorTabContent({ lat, lon, locationDesc }: CropAdvisorTab
     setIsLoading('advanced');
     setAdviceResult(null);
 
-    const response = await getAdvancedCropAdviceAction({
-      latitude: parseFloat(lat),
-      longitude: parseFloat(lon),
-      climateDescription: climate,
-      crop: selectedCropForAdvice,
-      language: language,
-    });
+    const response = await settle(
+      getAdvancedCropAdviceAction({
+        latitude: parseFloat(lat),
+        longitude: parseFloat(lon),
+        climateDescription: climate,
+        crop: selectedCropForAdvice,
+        language: language,
+      })
+    );
 
     if (response.error) {
       toast({

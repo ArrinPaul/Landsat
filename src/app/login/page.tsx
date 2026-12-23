@@ -69,7 +69,7 @@ function LoginForm() {
       toast({ title: 'Welcome back', description: "You've been signed in." });
       const next = searchParams.get('next');
       const redirectTo =
-        next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
+        next && next.startsWith('/') && !/^\/[/\\]/.test(next) ? next : '/dashboard';
       router.push(redirectTo);
       router.refresh();
     } catch (error: any) {
