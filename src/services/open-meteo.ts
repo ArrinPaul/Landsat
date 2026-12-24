@@ -222,7 +222,7 @@ const THIRTY_DAYS_S = 30 * 24 * 60 * 60;
 /**
  * The 1991-2020 normal for a location is fixed, so it is cached for 30 days
  * (it is about 11,000 daily rows to download otherwise).
- * @param store Injected in tests; defaults to the Supabase-backed cache.
+ * @param store Injected in tests; defaults to the database cache.
  */
 export function getHistoricalPrecipitation(
   latitude: number,

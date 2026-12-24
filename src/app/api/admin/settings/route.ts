@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/require-admin';
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
 
 const settingsSchema = z.object({
   maintenance_mode: z.boolean(),
@@ -12,17 +12,11 @@ export async function GET() {
   const guard = await requireAdmin();
   if ('response' in guard) return guard.response;
 
-  const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('system_settings')
-    .select('maintenance_mode, maintenance_message')
-    .eq('id', 1)
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-  return NextResponse.json(data);
+  const saved = await (await collection('system_settings')).findOne({ _id: 'settings' });
+  return NextResponse.json({
+    maintenance_mode: saved?.maintenance_mode ?? false,
+    maintenance_message: saved?.maintenance_message ?? '',
+  });
 }
 
 export async function PUT(request: Request) {
@@ -35,16 +29,12 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('system_settings')
-    .update({ ...parsed.data, updated_at: new Date().toISOString() })
-    .eq('id', 1)
-    .select('maintenance_mode, maintenance_message')
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-  return NextResponse.json(data);
+  await (
+    await collection('system_settings')
+  ).updateOne(
+    { _id: 'settings' },
+    { $set: { ...parsed.data, updated_at: new Date() } },
+    { upsert: true }
+  );
+  return NextResponse.json(parsed.data);
 }

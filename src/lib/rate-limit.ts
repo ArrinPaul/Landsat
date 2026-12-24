@@ -1,5 +1,5 @@
 import { isRateLimited } from '@/ai/rate-limiter';
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
 
 /**
  * Counts one hit against a limit shared by every server instance and returns
@@ -11,15 +11,30 @@ export async function withinRateLimit(
   maxRequests: number,
   windowSeconds: number
 ): Promise<boolean> {
-  const { data, error } = await getSupabase().rpc('hit_rate_limit', {
-    p_key: key,
-    p_max: maxRequests,
-    p_window_seconds: windowSeconds,
-  });
-  if (!error && typeof data === 'boolean') return data;
-
-  console.error('Shared rate limit unavailable, using local counter:', error?.message);
-  return !isRateLimited(key, { maxRequests, windowMs: windowSeconds * 1000 });
+  try {
+    const now = new Date();
+    const windowEnd = new Date(now.getTime() + windowSeconds * 1000);
+    const running = { $gt: ['$expires_at', now] };
+    // One atomic step, so simultaneous requests cannot slip past the limit.
+    const row = await (
+      await collection('rate_limits')
+    ).findOneAndUpdate(
+      { _id: key },
+      [
+        {
+          $set: {
+            count: { $cond: [running, { $add: ['$count', 1] }, 1] },
+            expires_at: { $cond: [running, '$expires_at', windowEnd] },
+          },
+        },
+      ],
+      { upsert: true, returnDocument: 'after' }
+    );
+    return row !== null && row.count <= maxRequests;
+  } catch (error: unknown) {
+    console.error('Shared rate limit unavailable, using local counter:', error);
+    return !isRateLimited(key, { maxRequests, windowMs: windowSeconds * 1000 });
+  }
 }
 
 /**

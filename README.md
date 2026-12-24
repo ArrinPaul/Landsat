@@ -16,7 +16,7 @@ _Pick a place on Earth, see how it changed, and get advice you can act on._
 ![Genkit](https://img.shields.io/badge/Genkit-1.21-4285F4?logo=firebase&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-3.x-8E75B2?logo=googlegemini&logoColor=white)
 ![Earth Engine](https://img.shields.io/badge/Google_Earth_Engine-34A853?logo=googleearth&logoColor=white)
-![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?logo=supabase&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-E2E-2EAD33?logo=playwright&logoColor=white)
 
@@ -123,12 +123,12 @@ flowchart LR
     AI -.->|fallback| G[Gemini]
     AI -.->|fallback| HF[HuggingFace]
     SA --> OM[Open-Meteo / Nominatim]
-    SA --> DB[(Supabase PostgreSQL)]
+    SA --> DB[(MongoDB)]
     Q --> DB
 ```
 
 - **Server Actions** in `src/lib/actions.ts` are the main API. Every action goes through one wrapper that validates and sanitizes input, requires an account (except the public chat), applies a rate limit and redacts errors. Retries happen once, inside the AI providers and data sources.
-- **Earth Engine jobs** are started and then polled by job ID, so the UI never blocks. Results are stored in the `analysis_jobs` table, with an in-memory fallback when Supabase is unavailable.
+- **Earth Engine jobs** are started and then polled by job ID, so the UI never blocks. Results are stored in the `analysis_jobs` collection, with an in-memory fallback when the database is unavailable.
 - **AI flows** in `src/ai/flows/` fetch the measurements first, put them in one prompt, and send that same prompt to whichever provider answers. If a measurement cannot be fetched, the tool reports an error and never fills in a value.
 
 ## Tech stack
@@ -139,7 +139,7 @@ flowchart LR
 | UI                | Tailwind CSS 3, Radix UI, Recharts, Leaflet with leaflet-draw              |
 | AI                | Google Genkit 1.21, Gemini, Groq SDK, HuggingFace Inference                |
 | Earth observation | `@google/earthengine`, Open-Meteo, Nominatim (OpenStreetMap)               |
-| Data and auth     | Supabase PostgreSQL, `bcryptjs`, `jose` (signed session cookie)            |
+| Data and auth     | MongoDB, `bcryptjs`, `jose` (signed session cookie)                        |
 | Validation        | Zod                                                                        |
 | Quality           | Vitest, Playwright, ESLint, Prettier, Husky                                |
 | Hosting           | Render                                                                     |
@@ -149,7 +149,7 @@ flowchart LR
 Prerequisites:
 
 - **Node.js 24.11.1 or newer 24.x** (`engines` allows `>=24.11.1 <25`, and `.nvmrc` pins `24.11.1`)
-- A [Supabase](https://supabase.com) project, which is required
+- A MongoDB database, which is required. The free [Atlas](https://www.mongodb.com/atlas) cluster is enough to start
 - A Gemini API key from [Google AI Studio](https://aistudio.google.com/)
 - A Google Earth Engine service account, if you want satellite analysis
 
@@ -159,10 +159,10 @@ cd LandSat
 npm install
 
 cp .env.example .env.local
-# fill in JWT_SECRET, the Supabase variables, and at least one AI key
+# fill in JWT_SECRET, `MONGODB_URI`, and at least one AI key
 ```
 
-Create the database tables by running every file in `supabase/migrations/` in order in the Supabase SQL editor. Then start the app:
+The app creates its collections and indexes by itself on first use. Start it:
 
 ```bash
 npm run dev
@@ -170,27 +170,27 @@ npm run dev
 
 Open <http://localhost:9003>, register an account and follow the onboarding.
 
-**Create the first admin.** New accounts get the `viewer` role. Promote yourself once in the Supabase SQL editor, and after that admins can change roles from `/admin/users`:
+**Create the first admin.** New accounts get the `viewer` role. Promote yourself once in MongoDB Shell or Compass, and after that admins can change roles from `/admin/users`:
 
-```sql
-update users set role = 'admin' where email = 'you@example.com';
+```js
+db.users.updateOne({ email: 'you@example.com' }, { $set: { role: 'admin' } });
 ```
 
 ## Configuration
 
 Copy `.env.example` to `.env.local`. Never commit it.
 
-| Variable                                                    |        Required        | Purpose                                                                                                          |
-| :---------------------------------------------------------- | :--------------------: | :--------------------------------------------------------------------------------------------------------------- |
-| `JWT_SECRET`                                                |          Yes           | Random string of at least 32 characters used to sign session cookies                                             |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` |          Yes           | Supabase project                                                                                                 |
-| `SUPABASE_SERVICE_ROLE_KEY`                                 |          Yes           | Server-side database access. It bypasses RLS, so keep it secret.                                                 |
-| `GEMINI_API_KEY`                                            |       One AI key       | Primary AI provider. `GOOGLE_GENAI_API_KEY` is an accepted alias.                                                |
-| `GROQ_API_KEY`, `HUGGINGFACE_API_KEY`                       |           No           | Fallback AI providers                                                                                            |
-| `GOOGLE_APPLICATION_CREDENTIALS_JSON`                       | For satellite analysis | Service-account key as a single-line JSON string. Without it, Earth Engine analysis fails.                       |
-| `AUTH_REQUIRED`                                             |           No           | Set `true` to make server actions reject callers without a session instead of treating them as anonymous viewers |
-| `JOB_QUEUE_CONCURRENCY`                                     |           No           | Concurrent Earth Engine jobs per server instance (default `2`)                                                   |
-| `NODE_ENV`                                                  |           No           | `development` by default                                                                                         |
+| Variable                              |        Required        | Purpose                                                                                                          |
+| :------------------------------------ | :--------------------: | :--------------------------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`                          |          Yes           | Random string of at least 32 characters used to sign session cookies                                             |
+| `MONGODB_URI`                         |          Yes           | MongoDB connection string. It contains the password, so keep it secret.                                          |
+| `MONGODB_DB`                          |           No           | Database name. Defaults to `earth_insights`.                                                                     |
+| `GEMINI_API_KEY`                      |       One AI key       | Primary AI provider. `GOOGLE_GENAI_API_KEY` is an accepted alias.                                                |
+| `GROQ_API_KEY`, `HUGGINGFACE_API_KEY` |           No           | Fallback AI providers                                                                                            |
+| `GOOGLE_APPLICATION_CREDENTIALS_JSON` | For satellite analysis | Service-account key as a single-line JSON string. Without it, Earth Engine analysis fails.                       |
+| `AUTH_REQUIRED`                       |           No           | Set `true` to make server actions reject callers without a session instead of treating them as anonymous viewers |
+| `JOB_QUEUE_CONCURRENCY`               |           No           | Concurrent Earth Engine jobs per server instance (default `2`)                                                   |
+| `NODE_ENV`                            |           No           | `development` by default                                                                                         |
 
 ## AI engine
 
@@ -225,9 +225,9 @@ Roles are `viewer` (the default), `analyst` and `admin`. **Only `admin` is enfor
 
 ## Database
 
-Supabase PostgreSQL, set up by `supabase/migrations/0001` to `0010`. All server access uses the service-role key, which bypasses Row Level Security by design, so RLS is enabled but acts as a backstop.
+MongoDB, reached only from the server through `src/lib/db.ts`, which also defines every collection and its indexes. Analysis results and usage metrics are deleted after 90 days, cached data and request counts when they expire.
 
-| Table              | Purpose                                                                               |
+| Collection         | Purpose                                                                               |
 | :----------------- | :------------------------------------------------------------------------------------ |
 | `users`            | Accounts, role, onboarding progress, disabled flag, last login                        |
 | `profiles`         | Farm details from onboarding (location, soil type, planting season, machinery access) |
@@ -280,7 +280,7 @@ npm run test:e2e       # Playwright
 npm run typecheck && npm run lint
 ```
 
-Vitest covers accounts and sessions, analysis jobs, the farming tools' use of measured data, the data sources, CSV and GeoJSON export, admin settings and translations. Playwright (`e2e/dashboard.spec.ts`) checks that anonymous visitors are redirected to `/login` for the protected pages. Earth Engine, Gemini and Supabase are not exercised by the automated tests, so those integrations need manual checks with real credentials.
+Vitest covers accounts and sessions, analysis jobs, the farming tools' use of measured data, the data sources, CSV and GeoJSON export, admin settings and translations. Playwright (`e2e/dashboard.spec.ts`) checks that anonymous visitors are redirected to `/login` for the protected pages. Tests that need a database use a real MongoDB server: set `TEST_MONGODB_URI` to run them, as GitHub does; without it they are skipped. Earth Engine and Gemini are not exercised by the automated tests, so those integrations need manual checks with real credentials.
 
 CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. One job checks formatting, lint, types, unit tests and critical vulnerabilities; the other builds the app and runs the Playwright browser tests against that build. A Husky pre-commit hook also runs lint, types and unit tests.
 
@@ -305,12 +305,11 @@ LandSat/
 │   │                   admin/*; route handlers in api/ (auth, profile, onboarding, admin)
 │   ├── ai/             Genkit flows, tools, provider fallback, rate limiter, prompt governance
 │   ├── components/     Dashboard, GIS map, charts, chatbot, forms, ui/ primitives
-│   ├── lib/            Server actions, schemas, auth, JWT, security, Supabase, job queue
+│   ├── lib/            Server actions, schemas, auth, JWT, security, MongoDB, job queue
 │   ├── services/       Open-Meteo and Nominatim adapters
 │   ├── locales/        13 translation catalogs
 │   └── test/           Vitest suites
 ├── METHODOLOGY.md        Formulas, algorithms and limitations of the analysis
-├── supabase/migrations/  SQL schema (0001 to 0010)
 ├── e2e/                  Playwright tests
 ├── infra/gcp/            GCP definitions (Cloud Run jobs, workflow, Pub/Sub, alerts, budget)
 ├── artifacts/ml-phase2/  Records from a land-cover model experiment (not used at runtime)
@@ -320,7 +319,7 @@ LandSat/
 
 ## Deployment
 
-The app runs on Render as a Node web service: build with `npm ci --include=dev && npm run build`, start with `npm run start`. Set the variables from [Configuration](#configuration) as secrets and apply the Supabase migrations before deploying code that needs them. In Render, set auto-deploy to "After CI checks pass" so a failing `main` never ships. The job queue lives in process memory, so each instance has its own.
+The app runs on Render as a Node web service: build with `npm ci --include=dev && npm run build`, start with `npm run start`. Set the variables from [Configuration](#configuration) as secrets. In Render, set auto-deploy to "After CI checks pass" so a failing `main` never ships. The job queue lives in process memory, so each instance has its own.
 
 `infra/gcp/` holds definitions for a larger batch pipeline (preprocess, train and inference Cloud Run jobs, a workflow, Pub/Sub topics, alerts and a budget). They are infrastructure definitions only, and the app does not call them today.
 
@@ -334,21 +333,21 @@ Known gaps:
 - **No R² or regression line** in the ground-truth comparison. It is a scatter plot only.
 - **No yield forecast.** That needs a model validated against real harvests. The app shows measured growing conditions instead.
 - **The job queue** lives in process memory. Interrupted jobs are run again, but several server instances would not share the work, so run one instance.
-- **Unverified integrations.** Earth Engine, Gemini, Groq, HuggingFace and Supabase calls are not covered by automated tests.
+- **Unverified integrations.** Earth Engine, Gemini, Groq and HuggingFace calls are not covered by automated tests.
 
 ## Troubleshooting
 
-| Symptom                                                            | Likely cause                                            | Fix                                                                                     |
-| :----------------------------------------------------------------- | :------------------------------------------------------ | :-------------------------------------------------------------------------------------- |
-| Every sign-in or session check fails                               | `JWT_SECRET` is missing or shorter than 32 characters   | Set a long random `JWT_SECRET` and restart.                                             |
-| Database errors, or registration fails                             | Supabase variables are empty or migrations were not run | Set the three Supabase variables and run `supabase/migrations/0001` to `0010` in order. |
-| "All AI and Satellite services are disabled"                       | No AI key and no Earth Engine credentials are set       | Set `GEMINI_API_KEY` (or another AI key) and/or `GOOGLE_APPLICATION_CREDENTIALS_JSON`.  |
-| "GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable not set" | Satellite analysis needs a service-account key          | Add the service-account JSON as a single line.                                          |
-| "No valid satellite imagery found"                                 | No scenes for that place, dates and cloud limit         | Widen the date range, increase the radius or try another source.                        |
-| "Too Many Requests"                                                | More than 15 calls per minute to one action             | Wait a minute. The limit is per user, IP and action.                                    |
-| Redirected from `/admin` to `/dashboard`                           | Your account is not an admin                            | Set `role = 'admin'` for your user in the `users` table.                                |
-| Node version error on install or start                             | Node outside `>=24.11.1 <25`                            | Use `nvm use` with the pinned `.nvmrc`.                                                 |
-| Lint fails in CI on a warning                                      | ESLint runs with `--max-warnings=0`                     | Fix the warning, or run `npm run lint:fix`.                                             |
+| Symptom                                                            | Likely cause                                                          | Fix                                                                                    |
+| :----------------------------------------------------------------- | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| Every sign-in or session check fails                               | `JWT_SECRET` is missing or shorter than 32 characters                 | Set a long random `JWT_SECRET` and restart.                                            |
+| Database errors, or registration fails                             | `MONGODB_URI` is empty or wrong, or Atlas blocks the server's address | Check `MONGODB_URI` and the Atlas network access list.                                 |
+| "All AI and Satellite services are disabled"                       | No AI key and no Earth Engine credentials are set                     | Set `GEMINI_API_KEY` (or another AI key) and/or `GOOGLE_APPLICATION_CREDENTIALS_JSON`. |
+| "GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable not set" | Satellite analysis needs a service-account key                        | Add the service-account JSON as a single line.                                         |
+| "No valid satellite imagery found"                                 | No scenes for that place, dates and cloud limit                       | Widen the date range, increase the radius or try another source.                       |
+| "Too Many Requests"                                                | More than 15 calls per minute to one action                           | Wait a minute. The limit is per user, IP and action.                                   |
+| Redirected from `/admin` to `/dashboard`                           | Your account is not an admin                                          | Set `role = 'admin'` for your user in the `users` table.                               |
+| Node version error on install or start                             | Node outside `>=24.11.1 <25`                                          | Use `nvm use` with the pinned `.nvmrc`.                                                |
+| Lint fails in CI on a warning                                      | ESLint runs with `--max-warnings=0`                                   | Fix the warning, or run `npm run lint:fix`.                                            |
 
 ## Contributing
 

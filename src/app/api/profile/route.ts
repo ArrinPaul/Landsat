@@ -4,7 +4,7 @@ import { profileFieldsSchema } from '@/lib/account-schemas';
 import { parseBody } from '@/lib/api';
 import { getAuthContext } from '@/lib/auth';
 import { getProfile, recordAccountEvent, upsertProfile } from '@/lib/profile-store';
-import { getSupabase } from '@/lib/supabase';
+import { collection, withId } from '@/lib/db';
 
 const profileUpdateSchema = profileFieldsSchema.extend({
   name: z.string().trim().min(2).max(100).optional(),
@@ -23,13 +23,13 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = getSupabase();
-  const [{ data: user }, profile] = await Promise.all([
-    supabase.from('users').select('id, name, email, created_at').eq('id', auth.userId).single(),
+  const users = await collection('users');
+  const [user, profile] = await Promise.all([
+    users.findOne({ _id: auth.userId }, { projection: { name: 1, email: 1, created_at: 1 } }),
     getProfile(auth.userId),
   ]);
 
-  return NextResponse.json({ user, profile });
+  return NextResponse.json({ user: user && withId(user), profile });
 }
 
 export async function PATCH(req: Request) {
@@ -44,12 +44,7 @@ export async function PATCH(req: Request) {
 
   try {
     if (name) {
-      const supabase = getSupabase();
-      const { error: nameError } = await supabase
-        .from('users')
-        .update({ name })
-        .eq('id', auth.userId);
-      if (nameError) throw new Error(nameError.message);
+      await (await collection('users')).updateOne({ _id: auth.userId }, { $set: { name } });
     }
 
     const profile = await upsertProfile(auth.userId, profileFields);

@@ -30,3 +30,22 @@ test('admin area and admin API refuse anonymous visitors', async ({ page, reques
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin/);
   expect((await request.get('/api/admin/users')).status()).toBe(403);
 });
+
+test('a new account can sign up, use the app, sign out and sign in again', async ({ page }) => {
+  const account = { email: `e2e-${Date.now()}@example.com`, password: 'Passw0rd!' };
+  const signUp = await page.request.post('/api/auth/register', {
+    data: { name: 'Browser Test', ...account },
+  });
+  expect(signUp.status()).toBe(200);
+  await page.goto('/predict');
+  await expect(page.getByText('Choose a location')).toBeVisible();
+
+  await page.request.post('/api/auth/logout');
+  await page.goto('/predict');
+  await expect(page).toHaveURL(/\/login/);
+
+  await page.locator('input[type=email]').fill(account.email);
+  await page.locator('input[type=password]').fill(account.password);
+  await page.locator('button[type=submit]').click();
+  await expect(page).toHaveURL(/\/predict/);
+});

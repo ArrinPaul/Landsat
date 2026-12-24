@@ -18,6 +18,10 @@ jobs:
     # Pinned: Playwright does not support every newer Ubuntu release yet.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      mongodb:
+        image: mongo:8
+        ports: ['27017:27017']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,6 +38,8 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm run test
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017
 
       # Blocks on critical advisories in production dependencies. The remaining
       # high ones have no upstream fix yet and are listed by the next step.
@@ -46,11 +52,14 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      mongodb:
+        image: mongo:8
+        ports: ['27017:27017']
     env:
-      # Throwaway values: these tests never reach a real service.
+      # Throwaway values: these tests use only the empty database above.
       JWT_SECRET: ci-only-secret-not-used-anywhere-else-000000
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:5999
-      SUPABASE_SERVICE_ROLE_KEY: ci-only
+      MONGODB_URI: mongodb://127.0.0.1:27017
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

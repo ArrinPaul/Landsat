@@ -1,10 +1,16 @@
-// @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createFakeSupabase } from './fake-supabase';
+import { hasDatabase, openTestDatabase } from './database';
 
-const fake = createFakeSupabase();
+const { db, state } = await openTestDatabase('jobs');
 const work = vi.fn(async (_run: unknown) => {});
-vi.mock('@/lib/supabase', () => ({ getSupabase: () => fake.client }));
+vi.mock('@/lib/db', async (original) => {
+  const real = await original<typeof import('@/lib/db')>();
+  const collection: typeof real.collection = async (name) => {
+    if (state.down) throw new Error('database is down');
+    return real.collection(name);
+  };
+  return { ...real, collection };
+});
 vi.mock('@/lib/job-queue', () => ({
   enqueueJob: (run: unknown) => work(run),
   queueDepth: () => 0,
@@ -21,63 +27,68 @@ const input = {
   radiusMeters: 100,
   satelliteSource: 'sentinel2' as const,
 };
-const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
-const addJob = (id: string, age: number) =>
-  (fake.tables.analysis_jobs ??= []).push({
-    id,
+const addJob = (id: string, minutesOld: number) =>
+  db.collection('analysis_jobs').insertOne({
+    _id: id as never,
     status: 'pending',
     input,
-    created_at: minutesAgo(age),
+    created_at: new Date(Date.now() - minutesOld * 60_000),
   });
 
 beforeEach(() => {
-  fake.tables.analysis_jobs?.splice(0);
-  fake.state.down = false;
   work.mockReset();
   work.mockImplementation(() => new Promise(() => {}));
 });
 
-it('runs a new job once, however often the page asks', async () => {
+it.skipIf(!hasDatabase)('runs a new job once, however often the page asks', async () => {
   const { jobId } = await startMetricsComputation(input);
   await getMetricsResult(jobId);
   await getMetricsResult(jobId);
   expect(work).toHaveBeenCalledTimes(1);
 });
 
-it('picks up a job left behind by a restart, once', async () => {
-  addJob('from-before-restart', 1);
+it.skipIf(!hasDatabase)('picks up a job left behind by a restart, once', async () => {
+  await addJob('from-before-restart', 1);
   expect(await getMetricsResult('from-before-restart')).toEqual({ status: 'pending' });
   await getMetricsResult('from-before-restart');
   expect(work).toHaveBeenCalledTimes(1);
 });
 
-it('an abandoned job ends as failed instead of pending forever', async () => {
-  addJob('abandoned', 60);
+it.skipIf(!hasDatabase)('an abandoned job ends as failed instead of pending forever', async () => {
+  await addJob('abandoned', 60);
   expect((await getMetricsResult('abandoned')).status).toBe('error');
   expect(work).not.toHaveBeenCalled();
   await startMetricsComputation(input);
-  expect(fake.tables.analysis_jobs.find((job) => job.id === 'abandoned')?.status).toBe('error');
+  const abandoned = await db.collection('analysis_jobs').findOne({ _id: 'abandoned' as never });
+  expect(abandoned?.status).toBe('error');
 });
 
-it('a database outage while checking is not reported as a failed analysis', async () => {
-  addJob('fine', 1);
-  fake.state.down = true;
-  await expect(getMetricsResult('fine')).rejects.toThrow('Could not check the analysis.');
-});
+it.skipIf(!hasDatabase)(
+  'a database outage while checking is not reported as a failed analysis',
+  async () => {
+    await addJob('fine', 1);
+    state.down = true;
+    await expect(getMetricsResult('fine')).rejects.toThrow('Could not check the analysis.');
+  }
+);
 
-it('keeps the outcome readable when saving it fails', async () => {
-  let finish!: () => Promise<void>;
-  work.mockImplementation((run) => {
-    finish = run as () => Promise<void>;
-    return new Promise(() => {});
-  });
-  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS_JSON', '');
-  const { jobId } = await startMetricsComputation(input);
-  vi.stubGlobal('fetch', async () => new Response('{}', { status: 500 }));
-  fake.state.down = true;
-  await finish();
-  fake.state.down = false;
-  expect((await getMetricsResult(jobId)).status).toBe('error');
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-}, 15_000);
+it.skipIf(!hasDatabase)(
+  'keeps the outcome readable when saving it fails',
+  async () => {
+    let finish!: () => Promise<void>;
+    work.mockImplementation((run) => {
+      finish = run as () => Promise<void>;
+      return new Promise(() => {});
+    });
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS_JSON', '');
+    const { jobId } = await startMetricsComputation(input);
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 500 }));
+    state.down = true;
+    await finish();
+    state.down = false;
+    expect((await getMetricsResult(jobId)).status).toBe('error');
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  },
+  15_000
+);

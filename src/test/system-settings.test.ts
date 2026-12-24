@@ -1,11 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const read = vi.fn();
-vi.mock('@/lib/supabase', () => ({
-  getSupabase: () => ({
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => read() }) }) }),
-  }),
-}));
+vi.mock('@/lib/db', () => ({ collection: async () => ({ findOne: () => read() }) }));
 
 let getMaintenance: typeof import('@/lib/system-settings').getMaintenance;
 beforeEach(async () => {
@@ -15,7 +11,7 @@ beforeEach(async () => {
 });
 
 it('reads the setting once and remembers it', async () => {
-  read.mockResolvedValue({ data: { maintenance_mode: true, maintenance_message: 'Back at 6' } });
+  read.mockResolvedValue({ maintenance_mode: true, maintenance_message: 'Back at 6' });
   expect(await getMaintenance()).toEqual({ enabled: true, message: 'Back at 6' });
   await getMaintenance();
   expect(read).toHaveBeenCalledTimes(1);

@@ -26,7 +26,6 @@ type AnalysisJob = {
   id: string;
   status: 'pending' | 'completed' | 'error';
   input: any;
-  data: any;
   error: string | null;
   created_at: string;
   completed_at: string | null;

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { parsePage } from '@/lib/api';
 import { requireAdmin } from '@/lib/require-admin';
-import { getSupabase } from '@/lib/supabase';
+import type { Filter } from 'mongodb';
+import { collection, withId, type UserDoc } from '@/lib/db';
 
 const PAGE_SIZE = 20;
 
@@ -15,45 +16,35 @@ export async function GET(req: Request) {
   const onboarding = url.searchParams.get('onboarding') ?? '';
   const page = parsePage(url);
 
-  const supabase = getSupabase();
-  let query = supabase
-    .from('users')
-    .select('id, name, email, role, onboarding_completed, disabled, created_at, last_login_at', {
-      count: 'exact',
-    });
-
+  const filter: Filter<UserDoc> = {};
   if (search) {
-    // PostgREST's .or() takes a raw filter string, so strip characters that carry
-    // syntactic meaning there (`,`, `(`, `)`) to prevent filter injection.
-    const safeSearch = search.replace(/[,()]/g, '').slice(0, 100);
-    if (safeSearch) {
-      query = query.or(`name.ilike.%${safeSearch}%,email.ilike.%${safeSearch}%`);
-    }
+    // Escaped: the text is searched for as typed, never run as a pattern.
+    const text = {
+      $regex: search.slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      $options: 'i',
+    };
+    filter.$or = [{ name: text }, { email: text }];
   }
-  if (role && ['viewer', 'analyst', 'admin'].includes(role)) {
-    query = query.eq('role', role);
-  }
-  if (onboarding === 'complete') {
-    query = query.eq('onboarding_completed', true);
-  } else if (onboarding === 'incomplete') {
-    query = query.eq('onboarding_completed', false);
-  }
+  if (role === 'viewer' || role === 'analyst' || role === 'admin') filter.role = role;
+  if (onboarding === 'complete') filter.onboarding_completed = true;
+  if (onboarding === 'incomplete') filter.onboarding_completed = false;
 
-  const from = (page - 1) * PAGE_SIZE;
-  const { data, error, count } = await query
-    .order('created_at', { ascending: false })
-    .range(from, from + PAGE_SIZE - 1);
-
-  if (error) {
-    console.error('Admin user list error:', error);
-    return NextResponse.json({ error: 'Failed to load users' }, { status: 500 });
-  }
+  const users = await collection('users');
+  const [rows, total] = await Promise.all([
+    users
+      .find(filter, { projection: { password_hash: 0, session_version: 0 } })
+      .sort({ created_at: -1 })
+      .skip((page - 1) * PAGE_SIZE)
+      .limit(PAGE_SIZE)
+      .toArray(),
+    users.countDocuments(filter),
+  ]);
 
   return NextResponse.json({
-    users: data ?? [],
+    users: rows.map(withId),
     page,
     pageSize: PAGE_SIZE,
-    total: count ?? 0,
-    totalPages: Math.max(Math.ceil((count ?? 0) / PAGE_SIZE), 1),
+    total,
+    totalPages: Math.max(Math.ceil(total / PAGE_SIZE), 1),
   });
 }

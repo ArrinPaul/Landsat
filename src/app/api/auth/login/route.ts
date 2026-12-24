@@ -6,7 +6,7 @@ import { parseBody } from '@/lib/api';
 import { recordAccountEvent } from '@/lib/profile-store';
 import { clientIp, withinRateLimit } from '@/lib/rate-limit';
 import { setSessionCookie } from '@/lib/session';
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
 
 const loginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(200) });
 
@@ -34,17 +34,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const supabase = getSupabase();
-    const { data: user, error } = await supabase
-      .from('users')
-      .select('id, email, password_hash, role, disabled, session_version')
-      .eq('email', email)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
+    const users = await collection('users');
+    const user = await users.findOne({ email });
 
     const isMatch = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
     if (!user || !isMatch) {
-      if (user) await recordAccountEvent(user.id, 'login_failed');
+      if (user) await recordAccountEvent(user._id, 'login_failed');
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
     if (user.disabled) {
@@ -52,13 +47,13 @@ export async function POST(req: Request) {
     }
 
     await Promise.all([
-      supabase.from('users').update({ last_login_at: new Date().toISOString() }).eq('id', user.id),
-      recordAccountEvent(user.id, 'login'),
+      users.updateOne({ _id: user._id }, { $set: { last_login_at: new Date() } }),
+      recordAccountEvent(user._id, 'login'),
     ]);
 
     const response = NextResponse.json({ success: true, message: 'Logged in successfully' });
     await setSessionCookie(response, {
-      userId: user.id,
+      userId: user._id,
       email: user.email,
       role: user.role,
       sessionVersion: user.session_version,

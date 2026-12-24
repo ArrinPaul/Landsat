@@ -1,15 +1,16 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createFakeSupabase } from './fake-supabase';
 
 const prompts: Record<string, string[]> = { groq: [], gemini: [] };
 let groqWorks = true;
 let answer: unknown = {};
 
-vi.mock('@/lib/supabase', () => {
-  const fake = createFakeSupabase();
-  return { getSupabase: () => fake.client };
-});
+// No cache and no metrics here: every value must come from the sources below.
+vi.mock('@/lib/db', () => ({
+  collection: async () => {
+    throw new Error('no database in this test');
+  },
+}));
 vi.mock('@/ai/providers', () => ({
   AIProvider: { GROQ: 'groq', HUGGINGFACE: 'huggingface' },
   generateWithFallback: async ({ prompt, providers }: any) => {
