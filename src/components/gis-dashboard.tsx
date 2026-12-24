@@ -25,7 +25,9 @@ interface GISDashboardProps {
 
 type OverlayLayer = 'base' | 'segmentation' | 'anomaly';
 
-const CLASS_COLORS = ['#9ca3af', '#22c55e', '#ef4444', '#3b82f6'];
+// Land-cover classification colors — encode data meaning (other/vegetation/built-up/water),
+// not theme. Never replace with brand tokens.
+const LAND_COVER_CLASS_COLORS = ['#9ca3af', '#22c55e', '#ef4444', '#3b82f6'];
 
 /** Draws one coloured square per grid cell, stretched over the image. */
 function makeGridOverlay(
@@ -56,7 +58,7 @@ export function GISDashboard({ analysisResult, locationLabel }: GISDashboardProp
       segmentation.mask,
       segmentation.width,
       segmentation.height,
-      (classId) => [CLASS_COLORS[classId] ?? 'none', classId < 0 ? 0 : 0.45]
+      (classId) => [LAND_COVER_CLASS_COLORS[classId] ?? 'none', classId < 0 ? 0 : 0.45]
     );
   }, [segmentation]);
 

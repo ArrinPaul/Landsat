@@ -1,17 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import {
-  LayoutDashboard,
-  Users,
-  Globe2,
-  ArrowLeft,
-  Activity,
-  Settings,
-  BarChart3,
-  ServerCog,
-} from 'lucide-react';
+import { Globe2, ArrowLeft } from 'lucide-react';
 import { getAuthContext } from '@/lib/auth';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { AdminNav } from './admin-nav';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // Defense in depth: middleware already blocks non-admins from /admin/*,
@@ -28,44 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Globe2 className="h-5 w-5 text-primary" />
           <span className="font-bold">Admin</span>
         </div>
-        <nav className="flex-1 p-4 space-y-1">
-          <Link
-            href="/admin"
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
-          >
-            <LayoutDashboard className="h-4 w-4" /> Dashboard
-          </Link>
-          <Link
-            href="/admin/users"
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
-          >
-            <Users className="h-4 w-4" /> Users
-          </Link>
-          <Link
-            href="/admin/analytics"
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
-          >
-            <BarChart3 className="h-4 w-4" /> Analytics
-          </Link>
-          <Link
-            href="/admin/analyses"
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
-          >
-            <ServerCog className="h-4 w-4" /> Analysis Jobs
-          </Link>
-          <Link
-            href="/admin/activity"
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
-          >
-            <Activity className="h-4 w-4" /> Activity Logs
-          </Link>
-          <Link
-            href="/admin/settings"
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
-          >
-            <Settings className="h-4 w-4" /> Settings
-          </Link>
-        </nav>
+        <AdminNav className="flex-1 p-4 space-y-1" />
         <div className="p-4 border-t space-y-2">
           <Link
             href="/dashboard"
@@ -82,14 +37,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Globe2 className="h-5 w-5 text-primary" />
             <span className="font-bold">Admin</span>
           </div>
-          <nav className="md:hidden flex items-center gap-4 text-sm font-medium">
-            <Link href="/admin">Dashboard</Link>
-            <Link href="/admin/users">Users</Link>
-          </nav>
           <div className="ml-auto flex items-center gap-2">
+            <Link href="/dashboard" className="md:hidden text-sm font-medium">
+              Back to app
+            </Link>
             <ThemeToggle />
           </div>
         </header>
+        <AdminNav className="md:hidden flex gap-1 overflow-x-auto border-b px-2 py-2" />
         <main className="flex-1 p-4 md:p-6">{children}</main>
       </div>
     </div>
