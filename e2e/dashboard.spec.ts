@@ -38,14 +38,14 @@ test('a new account can sign up, use the app, sign out and sign in again', async
   });
   expect(signUp.status()).toBe(200);
   await page.goto('/predict');
-  await expect(page.getByText('Choose a location')).toBeVisible();
+  await expect(page.getByText('Choose a location', { exact: true })).toBeVisible();
 
   await page.request.post('/api/auth/logout');
   await page.goto('/predict');
   await expect(page).toHaveURL(/\/login/);
 
-  await page.locator('input[type=email]').fill(account.email);
-  await page.locator('input[type=password]').fill(account.password);
-  await page.locator('button[type=submit]').click();
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page).toHaveURL(/\/predict/);
 });
