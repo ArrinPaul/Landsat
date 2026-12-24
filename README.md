@@ -71,7 +71,7 @@ Beyond imagery, it adds weather from Open-Meteo and AI-assisted tools for farmer
 | **Crop advisor**            | Crop suggestions and detailed advice on planting density, pests and fertilization.                                                                                                                 |
 | **AI assistant**            | A floating chatbot grounded in agriculture and satellite topics.                                                                                                                                   |
 | **Accounts**                | Registration, login, onboarding that captures farm details, profile and password management, and saved history and preferences.                                                                    |
-| **Admin area**              | User management, activity log, analysis log and usage analytics for administrators.                                                                                                                |
+| **Admin area**              | User management, activity log, analysis log, usage analytics and maintenance mode for administrators.                                                                                              |
 | **13 languages**            | Assamese, Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Spanish, Tamil and Telugu, with light and dark themes.                                                    |
 
 ## How the analysis works
@@ -225,7 +225,7 @@ Roles are `viewer` (the default), `analyst` and `admin`. **Only `admin` is enfor
 
 ## Database
 
-Supabase PostgreSQL, set up by `supabase/migrations/0001` to `0006`. All server access uses the service-role key, which bypasses Row Level Security by design, so RLS is enabled but acts as a backstop.
+Supabase PostgreSQL, set up by `supabase/migrations/0001` to `0010`. All server access uses the service-role key, which bypasses Row Level Security by design, so RLS is enabled but acts as a backstop.
 
 | Table              | Purpose                                                                               |
 | :----------------- | :------------------------------------------------------------------------------------ |
@@ -236,6 +236,10 @@ Supabase PostgreSQL, set up by `supabase/migrations/0001` to `0006`. All server 
 | `user_history`     | Dashboard and chat history                                                            |
 | `analysis_jobs`    | Earth Engine job status, input and result                                             |
 | `system_metrics`   | Usage metrics shown in admin analytics                                                |
+| `data_cache`       | Stored answers from weather, climate and soil sources                                 |
+| `rate_limits`      | Request counts per account or IP address                                              |
+| `contact_messages` | Messages from the contact form                                                        |
+| `system_settings`  | Maintenance mode and its message                                                      |
 
 ## Server actions
 
@@ -248,7 +252,7 @@ The app's API is a set of Next.js Server Actions in `src/lib/actions.ts`, valida
 | `generateInsightAction`, `generateReportAction`                                                             | AI insights and report summary                    |
 | `getWeatherReportAction`, `predictSatellitePassAction`                                                      | Weather and satellite passes                      |
 | `planCropsAction`, `suggestCropAction`, `getAdvancedCropAdviceAction`                                       | Crop planning and advice                          |
-| `scheduleIrrigationAction`, `predictSoilMoistureAction`, `predictCropYieldAction`                           | Irrigation, soil moisture and yield               |
+| `scheduleIrrigationAction`, `predictSoilMoistureAction`, `assessGrowingConditionsAction`                    | Irrigation, soil moisture and growing conditions  |
 | `analyzeDroughtAndFloodRiskAction`, `runScenarioAnalysisAction`                                             | Hazard risk and what-if analysis                  |
 | `chatbotAction`, `textToSpeechAction`                                                                       | Chat, and reading a reply aloud on request        |
 | `saveUserPreferencesAction`, `getUserPreferencesAction`, `appendUserHistoryAction`, `listUserHistoryAction` | Preferences and history                           |
@@ -260,9 +264,9 @@ Auth, profile and admin features use conventional route handlers under `src/app/
 - **Session cookies** are signed JWTs with a 7-day lifetime. The app refuses to sign or verify without `JWT_SECRET`.
 - **Passwords** are hashed with bcrypt (10 rounds) and must be at least 8 characters.
 - **Route protection.** Middleware guards the app pages and the admin area.
-- **Prompt sanitizing.** Input is stripped of prompt-delimiter tags and common jailbreak phrases and capped at 4000 characters before it reaches an AI model.
+- **Prompt sanitizing.** Input is stripped of prompt-delimiter tags and common jailbreak phrases before it reaches an AI model.
 - **Secret redaction.** Error messages and logs have bearer tokens, API keys and long token-like strings removed.
-- **Validation.** Server actions parse their input with Zod, including coordinate ranges.
+- **Validation.** Server actions parse their input with Zod, including coordinate ranges and a maximum length for every text.
 - **Rate limiting.** Each action allows 15 requests per minute per account, or per IP address when signed out. Checking on a running analysis allows 120. Counts are kept in the database, so they survive a restart; if the database cannot be reached, the server counts in memory.
 - **Analyses and restarts.** An analysis that was running when the server restarted is started again the next time its page asks for the result. After 10 minutes without a result it is marked as failed.
 - **Supply chain.** CI runs `npm audit` and fails on critical findings in production packages; high ones are listed in the log.
@@ -270,13 +274,13 @@ Auth, profile and admin features use conventional route handlers under `src/app/
 ## Testing
 
 ```bash
-npm test               # Vitest: 4 files, 21 tests
+npm test               # Vitest
 npm run test:contracts # server action schema contract tests only
 npm run test:e2e       # Playwright
 npm run typecheck && npm run lint
 ```
 
-Vitest covers server-action contracts, change analysis, CSV parsing and JWT handling. Playwright (`e2e/dashboard.spec.ts`) checks that anonymous visitors are redirected to `/login` for the protected pages. Earth Engine, Gemini and Supabase are not exercised by the automated tests, so those integrations need manual checks with real credentials.
+Vitest covers accounts and sessions, analysis jobs, the farming tools' use of measured data, the data sources, CSV and GeoJSON export, admin settings and translations. Playwright (`e2e/dashboard.spec.ts`) checks that anonymous visitors are redirected to `/login` for the protected pages. Earth Engine, Gemini and Supabase are not exercised by the automated tests, so those integrations need manual checks with real credentials.
 
 CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. One job checks formatting, lint, types, unit tests and critical vulnerabilities; the other builds the app and runs the Playwright browser tests against that build. A Husky pre-commit hook also runs lint, types and unit tests.
 
@@ -306,7 +310,7 @@ LandSat/
 │   ├── locales/        13 translation catalogs
 │   └── test/           Vitest suites
 ├── METHODOLOGY.md        Formulas, algorithms and limitations of the analysis
-├── supabase/migrations/  SQL schema (0001 to 0006)
+├── supabase/migrations/  SQL schema (0001 to 0010)
 ├── e2e/                  Playwright tests
 ├── infra/gcp/            GCP definitions (Cloud Run jobs, workflow, Pub/Sub, alerts, budget)
 ├── artifacts/ml-phase2/  Records from a land-cover model experiment (not used at runtime)
@@ -325,11 +329,11 @@ The app runs on Render as a Node web service: build with `npm ci --include=dev &
 Known gaps:
 
 - **Roles beyond `admin` are not enforced.** The permissions matrix in older versions of this README (analyst-only satellite computation and so on) was not implemented. All signed-in users can use every feature.
-- **The admin settings page is a mock.** Saving shows a toast but persists nothing.
+- **No email is sent.** Contact messages are stored in the database, and there is no password reset by email.
 - **No neural-network segmentation.** Land cover uses fixed index thresholds. `artifacts/ml-phase2/` records a U-Net experiment (mIoU 0.889 on its own validation set) that the running app does not use.
 - **No R² or regression line** in the ground-truth comparison. It is a scatter plot only.
 - **No yield forecast.** That needs a model validated against real harvests. The app shows measured growing conditions instead.
-- **The job queue** lives in process memory and does not coordinate across instances.
+- **The job queue** lives in process memory. Interrupted jobs are run again, but several server instances would not share the work, so run one instance.
 - **Unverified integrations.** Earth Engine, Gemini, Groq, HuggingFace and Supabase calls are not covered by automated tests.
 
 ## Troubleshooting
@@ -337,7 +341,7 @@ Known gaps:
 | Symptom                                                            | Likely cause                                            | Fix                                                                                     |
 | :----------------------------------------------------------------- | :------------------------------------------------------ | :-------------------------------------------------------------------------------------- |
 | Every sign-in or session check fails                               | `JWT_SECRET` is missing or shorter than 32 characters   | Set a long random `JWT_SECRET` and restart.                                             |
-| Database errors, or registration fails                             | Supabase variables are empty or migrations were not run | Set the three Supabase variables and run `supabase/migrations/0001` to `0006` in order. |
+| Database errors, or registration fails                             | Supabase variables are empty or migrations were not run | Set the three Supabase variables and run `supabase/migrations/0001` to `0010` in order. |
 | "All AI and Satellite services are disabled"                       | No AI key and no Earth Engine credentials are set       | Set `GEMINI_API_KEY` (or another AI key) and/or `GOOGLE_APPLICATION_CREDENTIALS_JSON`.  |
 | "GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable not set" | Satellite analysis needs a service-account key          | Add the service-account JSON as a single line.                                          |
 | "No valid satellite imagery found"                                 | No scenes for that place, dates and cloud limit         | Widen the date range, increase the radius or try another source.                        |
