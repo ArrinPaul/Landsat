@@ -52,6 +52,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
   useEffect(() => {
     fetchTranslations(language);
+    document.documentElement.lang = language;
   }, [language, fetchTranslations]);
 
   const t = (key: string, options?: Record<string, string | number>): string => {

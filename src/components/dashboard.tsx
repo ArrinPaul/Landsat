@@ -472,7 +472,7 @@ export function Dashboard() {
             {analysisResult.changeAnalysis && (
               <ChangeInsightCard changeAnalysis={analysisResult.changeAnalysis} />
             )}
-            <div className="grid gap-6 lg:grid-cols-1 xl:grid-cols-4">
+            <div className="grid items-start gap-6 lg:grid-cols-1 xl:grid-cols-4">
               <div className="xl:col-span-3 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 <SummaryCards landCover={analysisResult.landCover} />
               </div>

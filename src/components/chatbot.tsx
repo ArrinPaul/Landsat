@@ -304,7 +304,7 @@ export function Chatbot({ lat, lon }: { lat?: string; lon?: string }) {
     <>
       <audio ref={audioRef} className="hidden" preload="auto" />
       {isOpen ? (
-        <Card className="fixed bottom-4 right-4 w-96 h-[600px] flex flex-col z-50 shadow-2xl rounded-lg">
+        <Card className="fixed bottom-4 right-4 w-[calc(100vw-2rem)] max-w-96 h-[600px] max-h-[calc(100dvh-2rem)] flex flex-col z-50 shadow-2xl rounded-lg">
           <CardHeader className="flex flex-row items-center justify-between p-4 border-b">
             <div className="flex items-center gap-2">
               <Bot className="h-6 w-6 text-primary" />

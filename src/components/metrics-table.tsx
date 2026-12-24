@@ -81,6 +81,7 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
   const [sortKey, setSortKey] = useState<SortKey>('');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [insightLoading, setInsightLoading] = useState<string | null>(null);
+  const [showBands, setShowBands] = useState(false);
   const [reportLoading, setReportLoading] = useState(false);
 
   const [tableData, setTableData] = useState<TableRowData[]>(() => {
@@ -288,7 +289,14 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
             <CardTitle>{t('dashboard.metrics.title')}</CardTitle>
             <CardDescription>{t('dashboard.metrics.description')}</CardDescription>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="ghost"
+              aria-pressed={showBands}
+              onClick={() => setShowBands((shown) => !shown)}
+            >
+              {showBands ? 'Hide raw bands' : 'Show raw bands'}
+            </Button>
             <Button variant="outline" onClick={handleExportCsv}>
               {t('dashboard.metrics.export.csv')}
             </Button>
@@ -414,71 +422,73 @@ export function MetricsTable({ analysisResult, location, dateRange }: MetricsTab
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sortedMetrics.map((metric) => (
-                <TableRow key={metric.name}>
-                  <TableCell className="font-medium">{metric.name}</TableCell>
-                  <TableCell className="text-right">
-                    {formatValue(metric, metric.firstValue)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {formatValue(metric, metric.lastValue)}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right ${metric.percentageChange === null ? '' : metric.percentageChange >= 0 ? 'text-green-600' : 'text-red-600'}`}
-                  >
-                    {metric.percentageChange?.toFixed(2) ?? 'N/A'}
-                  </TableCell>
-                  <TableCell className="text-right">{metric.n ?? 'N/A'}</TableCell>
-                  <TableCell className="text-center">
-                    {metric.type !== 'landcover' ? (
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => !metric.insight && getInsight(metric.name)}
-                            disabled={!!insightLoading}
-                          >
+              {sortedMetrics
+                .filter((metric) => showBands || metric.type !== 'band')
+                .map((metric) => (
+                  <TableRow key={metric.name}>
+                    <TableCell className="font-medium">{metric.name}</TableCell>
+                    <TableCell className="text-right font-mono">
+                      {formatValue(metric, metric.firstValue)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {formatValue(metric, metric.lastValue)}
+                    </TableCell>
+                    <TableCell
+                      className={`text-right font-mono ${metric.percentageChange === null ? '' : metric.percentageChange >= 0 ? 'text-green-600' : 'text-red-600'}`}
+                    >
+                      {metric.percentageChange?.toFixed(2) ?? 'N/A'}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">{metric.n ?? 'N/A'}</TableCell>
+                    <TableCell className="text-center">
+                      {metric.type !== 'landcover' ? (
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => !metric.insight && getInsight(metric.name)}
+                              disabled={!!insightLoading}
+                            >
+                              {insightLoading === metric.name ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Wand2
+                                  className={`h-4 w-4 ${insightLoading ? 'animate-pulse' : ''}`}
+                                />
+                              )}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-80">
                             {insightLoading === metric.name ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Wand2
-                                className={`h-4 w-4 ${insightLoading ? 'animate-pulse' : ''}`}
-                              />
-                            )}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-80">
-                          {insightLoading === metric.name ? (
-                            <div className="flex items-center justify-center p-4">
-                              <Loader2 className="h-5 w-5 animate-spin" />
-                              <span className="ml-2">
-                                {t('dashboard.metrics.export.generating')}
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="grid gap-4">
-                              <div className="space-y-2">
-                                <h4 className="font-medium leading-none">
-                                  {t('dashboard.metrics.table.insightTitle', {
-                                    metric: metric.name,
-                                  })}
-                                </h4>
-                                <p className="text-sm text-muted-foreground">
-                                  {metric.insight ||
-                                    t('dashboard.metrics.table.insightPlaceholder')}
-                                </p>
+                              <div className="flex items-center justify-center p-4">
+                                <Loader2 className="h-5 w-5 animate-spin" />
+                                <span className="ml-2">
+                                  {t('dashboard.metrics.export.generating')}
+                                </span>
                               </div>
-                            </div>
-                          )}
-                        </PopoverContent>
-                      </Popover>
-                    ) : (
-                      <div className="w-10 h-10"></div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
+                            ) : (
+                              <div className="grid gap-4">
+                                <div className="space-y-2">
+                                  <h4 className="font-medium leading-none">
+                                    {t('dashboard.metrics.table.insightTitle', {
+                                      metric: metric.name,
+                                    })}
+                                  </h4>
+                                  <p className="text-sm text-muted-foreground">
+                                    {metric.insight ||
+                                      t('dashboard.metrics.table.insightPlaceholder')}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                          </PopoverContent>
+                        </Popover>
+                      ) : (
+                        <div className="w-10 h-10"></div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
             </TableBody>
           </Table>
         </div>

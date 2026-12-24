@@ -511,7 +511,8 @@ export function InputPanel({
             </PopoverContent>
           </Popover>
 
-          <div className="flex gap-2 w-full sm:w-auto">
+          {/* The gap keeps the floating chat button off Compute. */}
+          <div className="flex gap-2 w-full sm:w-auto sm:mr-20">
             <Button variant="secondary" asChild className="flex-1 sm:flex-initial">
               <Link href={`/crop-advisor?lat=${lat}&lon=${lon}`}>
                 <Wheat className="mr-2 h-4 w-4" />

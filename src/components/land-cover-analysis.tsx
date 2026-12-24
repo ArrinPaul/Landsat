@@ -52,7 +52,7 @@ export function LandCoverAnalysis({ landCover }: LandCoverAnalysisProps) {
   const chartConfig = {
     startArea: {
       label: t('dashboard.landCover.startArea'),
-      color: 'hsl(var(--secondary))',
+      color: 'hsl(var(--muted-foreground))',
     },
     endArea: {
       label: t('dashboard.landCover.endArea'),
@@ -135,8 +135,18 @@ export function LandCoverAnalysis({ landCover }: LandCoverAnalysisProps) {
               <YAxis tickFormatter={(value) => `${value} km²`} />
               <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dot" />} />
               <Legend />
-              <Bar dataKey="startArea" fill="var(--color-startArea)" radius={4} />
-              <Bar dataKey="endArea" fill="var(--color-endArea)" radius={4} />
+              <Bar
+                dataKey="startArea"
+                name={chartConfig.startArea.label}
+                fill="var(--color-startArea)"
+                radius={4}
+              />
+              <Bar
+                dataKey="endArea"
+                name={chartConfig.endArea.label}
+                fill="var(--color-endArea)"
+                radius={4}
+              />
             </BarChart>
           </ChartContainer>
         </div>

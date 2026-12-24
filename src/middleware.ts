@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/jwt';
 import { resolveSession } from '@/lib/session';
+import { getMaintenance } from '@/lib/system-settings';
 
 // Every feature area requires a signed-in account: visitors must register/log in
 // before they can use the dashboard, predictive tools, or crop advisor. Only the
@@ -31,6 +32,13 @@ export async function middleware(request: NextRequest) {
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
   const isAdminRoute = ADMIN_PREFIXES.some((p) => pathname.startsWith(p));
   const isAuthPage = AUTH_PAGES.some((p) => pathname.startsWith(p));
+  const isMaintenancePage = pathname === '/maintenance';
+
+  if (!isAdminRoute && !isMaintenancePage && !isAuthPage && session?.role !== 'admin') {
+    if ((await getMaintenance()).enabled) {
+      return NextResponse.redirect(new URL('/maintenance', request.url));
+    }
+  }
 
   if (isProtected && !session) {
     const loginUrl = new URL('/login', request.url);
@@ -52,6 +60,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   runtime: 'nodejs',
   matcher: [
+    '/',
+    '/maintenance',
     '/dashboard/:path*',
     '/predict/:path*',
     '/crop-advisor/:path*',
