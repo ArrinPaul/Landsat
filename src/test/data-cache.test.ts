@@ -38,10 +38,10 @@ describe('withCache', () => {
   it('still returns the loaded value when the store read and write both fail', async () => {
     const store: DataCacheStore = {
       get: async () => {
-        throw new Error('supabase down');
+        throw new Error('database down');
       },
       set: async () => {
-        throw new Error('supabase down');
+        throw new Error('database down');
       },
     };
     expect(await withCache('k', 60, async () => 42, store)).toBe(42);

@@ -6,15 +6,13 @@ import { parseBody } from '@/lib/api';
 import { recordAccountEvent } from '@/lib/profile-store';
 import { clientIp, withinRateLimit } from '@/lib/rate-limit';
 import { setSessionCookie } from '@/lib/session';
-import { getSupabase } from '@/lib/supabase';
+import { collection, isDuplicate } from '@/lib/db';
 
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: emailSchema,
   password: newPasswordSchema,
 });
-
-const UNIQUE_VIOLATION = '23505';
 
 export async function POST(req: Request) {
   try {
@@ -30,22 +28,27 @@ export async function POST(req: Request) {
     }
 
     const userId = crypto.randomUUID();
-    const { error } = await getSupabase()
-      .from('users')
-      .insert({
-        id: userId,
+    try {
+      await (
+        await collection('users')
+      ).insertOne({
+        _id: userId,
         name,
         email,
         password_hash: await bcrypt.hash(password, 10),
         role: 'viewer',
+        disabled: false,
+        session_version: 0,
         onboarding_completed: false,
-        created_at: new Date().toISOString(),
+        onboarding_step: 0,
+        created_at: new Date(),
+        last_login_at: null,
       });
-    // The database's unique rule decides, so two simultaneous sign-ups cannot both win.
-    if (error?.code === UNIQUE_VIOLATION) {
+    } catch (error: unknown) {
+      // The database's unique rule decides, so two simultaneous sign-ups cannot both win.
+      if (!isDuplicate(error)) throw error;
       return NextResponse.json({ error: 'User already exists' }, { status: 409 });
     }
-    if (error) throw new Error(error.message);
 
     await recordAccountEvent(userId, 'signup');
 

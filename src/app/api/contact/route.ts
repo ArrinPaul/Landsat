@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { emailSchema } from '@/lib/account-schemas';
 import { parseBody } from '@/lib/api';
 import { clientIp, withinRateLimit } from '@/lib/rate-limit';
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
 
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -22,9 +22,16 @@ export async function POST(req: Request) {
       { status: 429 }
     );
   }
-  const { error } = await getSupabase().from('contact_messages').insert(parsed.data);
-  if (error) {
-    console.error('Contact message not saved:', error.message);
+  try {
+    await (
+      await collection('contact_messages')
+    ).insertOne({
+      _id: crypto.randomUUID(),
+      ...parsed.data,
+      created_at: new Date(),
+    });
+  } catch (error: unknown) {
+    console.error('Contact message not saved:', error);
     return NextResponse.json({ error: 'Your message could not be sent.' }, { status: 500 });
   }
   return NextResponse.json({ success: true });

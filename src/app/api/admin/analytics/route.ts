@@ -1,32 +1,23 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/require-admin';
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
 
 export async function GET(_req: Request) {
   const guard = await requireAdmin();
   if ('response' in guard) return guard.response;
 
-  const supabase = getSupabase();
-
   // Fetch metrics from the last 7 days
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-  const [{ data: metrics, error }, { count: pendingJobs }] = await Promise.all([
-    supabase
-      .from('system_metrics')
-      .select('*')
-      .gte('created_at', sevenDaysAgo.toISOString())
-      .order('created_at', { ascending: true }),
-    supabase
-      .from('analysis_jobs')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'pending'),
+  const [systemMetrics, jobs] = await Promise.all([
+    collection('system_metrics'),
+    collection('analysis_jobs'),
   ]);
-
-  if (error) {
-    return NextResponse.json({ error: 'Failed to fetch system metrics' }, { status: 500 });
-  }
+  const [metrics, pendingJobs] = await Promise.all([
+    systemMetrics.find({ created_at: { $gte: sevenDaysAgo } }).toArray(),
+    jobs.countDocuments({ status: 'pending' }),
+  ]);
 
   // Aggregate by day
   const aggregated: Record<
@@ -61,7 +52,7 @@ export async function GET(_req: Request) {
   // Populate data
   if (metrics) {
     for (const metric of metrics) {
-      const dateStr = new Date(metric.created_at).toLocaleDateString('en-US', {
+      const dateStr = metric.created_at.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
       });

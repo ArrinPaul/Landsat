@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/require-admin';
-import { getSupabase } from '@/lib/supabase';
+import { collection, withId } from '@/lib/db';
 import { getProfile, recordAccountEvent } from '@/lib/profile-store';
 
 const updateSchema = z
@@ -19,29 +19,21 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if ('response' in guard) return guard.response;
   const { id } = await params;
 
-  const supabase = getSupabase();
-  const [{ data: user, error }, profile, { data: events }] = await Promise.all([
-    supabase
-      .from('users')
-      .select(
-        'id, name, email, role, onboarding_completed, onboarding_step, disabled, created_at, last_login_at'
-      )
-      .eq('id', id)
-      .single(),
+  const [users, accountEvents] = await Promise.all([
+    collection('users'),
+    collection('account_events'),
+  ]);
+  const [user, profile, events] = await Promise.all([
+    users.findOne({ _id: id }, { projection: { password_hash: 0, session_version: 0 } }),
     getProfile(id),
-    supabase
-      .from('account_events')
-      .select('id, event_type, metadata, created_at')
-      .eq('user_id', id)
-      .order('created_at', { ascending: false })
-      .limit(25),
+    accountEvents.find({ user_id: id }).sort({ created_at: -1 }).limit(25).toArray(),
   ]);
 
-  if (error || !user) {
+  if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  return NextResponse.json({ user, profile, events: events ?? [] });
+  return NextResponse.json({ user: withId(user), profile, events: events.map(withId) });
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -60,16 +52,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: 'You cannot disable your own account' }, { status: 400 });
   }
 
-  const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('users')
-    .update(parsed.data)
-    .eq('id', id)
-    .select('id, name, email, role, disabled')
-    .single();
-
-  if (error || !data) {
-    return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
+  const updated = await (
+    await collection('users')
+  ).findOneAndUpdate(
+    { _id: id },
+    { $set: parsed.data },
+    { returnDocument: 'after', projection: { name: 1, email: 1, role: 1, disabled: 1 } }
+  );
+  if (!updated) {
+    return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
   await recordAccountEvent(id, 'admin_updated_account', {
@@ -77,5 +68,5 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     changes: parsed.data,
   });
 
-  return NextResponse.json({ success: true, user: data });
+  return NextResponse.json({ success: true, user: withId(updated) });
 }

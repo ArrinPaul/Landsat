@@ -1,6 +1,6 @@
 import type { NextResponse } from 'next/server';
 import { SESSION_COOKIE, signSession, verifySession, type SessionPayload } from '@/lib/jwt';
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
 
 /**
  * Verifies a token AND the account behind it. Role and email come from the
@@ -12,18 +12,19 @@ export async function resolveSession(token: string | undefined): Promise<Session
   const claims = token ? await verifySession(token) : null;
   if (!claims) return null;
 
-  const { data: user, error } = await getSupabase()
-    .from('users')
-    .select('email, role, disabled, session_version')
-    .eq('id', claims.userId)
-    .maybeSingle();
-  if (error) {
-    console.error('Session lookup failed:', error.message);
+  try {
+    const user = await (
+      await collection('users')
+    ).findOne(
+      { _id: claims.userId },
+      { projection: { email: 1, role: 1, disabled: 1, session_version: 1 } }
+    );
+    if (!user || user.disabled || user.session_version !== claims.sessionVersion) return null;
+    return { ...claims, email: user.email, role: user.role };
+  } catch (error: unknown) {
+    console.error('Session lookup failed:', error);
     return null;
   }
-  if (!user || user.disabled || user.session_version !== claims.sessionVersion) return null;
-
-  return { ...claims, email: user.email, role: user.role };
 }
 
 export async function setSessionCookie(

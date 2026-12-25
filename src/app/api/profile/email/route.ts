@@ -6,14 +6,12 @@ import { parseBody } from '@/lib/api';
 import { getAuthContext } from '@/lib/auth';
 import { recordAccountEvent } from '@/lib/profile-store';
 import { withinRateLimit } from '@/lib/rate-limit';
-import { getSupabase } from '@/lib/supabase';
+import { collection, isDuplicate } from '@/lib/db';
 
 const emailUpdateSchema = z.object({
   newEmail: emailSchema,
   currentPassword: z.string().min(1).max(200),
 });
-
-const UNIQUE_VIOLATION = '23505';
 
 export async function PATCH(req: Request) {
   const auth = await getAuthContext();
@@ -29,12 +27,8 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 });
   }
 
-  const supabase = getSupabase();
-  const { data: user } = await supabase
-    .from('users')
-    .select('id, password_hash')
-    .eq('id', auth.userId)
-    .maybeSingle();
+  const users = await collection('users');
+  const user = await users.findOne({ _id: auth.userId });
   if (!user) {
     return NextResponse.json({ error: 'Account not found' }, { status: 404 });
   }
@@ -42,15 +36,11 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Current password is incorrect' }, { status: 401 });
   }
 
-  const { error: updateError } = await supabase
-    .from('users')
-    .update({ email: newEmail })
-    .eq('id', auth.userId);
-  if (updateError?.code === UNIQUE_VIOLATION) {
+  try {
+    await users.updateOne({ _id: auth.userId }, { $set: { email: newEmail } });
+  } catch (error: unknown) {
+    if (!isDuplicate(error)) throw error;
     return NextResponse.json({ error: 'That email is already in use' }, { status: 409 });
-  }
-  if (updateError) {
-    return NextResponse.json({ error: 'Failed to update email' }, { status: 500 });
   }
 
   await recordAccountEvent(auth.userId, 'email_changed');

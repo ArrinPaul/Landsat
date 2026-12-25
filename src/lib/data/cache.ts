@@ -1,5 +1,5 @@
 import { logger } from '@/lib/logger';
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
 
 export interface DataCacheStore {
   /** Returns the cached value, or `undefined` when missing or expired. */
@@ -18,23 +18,18 @@ export function cacheKey(
   return parts.length > 0 ? `${base}:${parts.join(':')}` : base;
 }
 
-export function createSupabaseStore(): DataCacheStore {
+export function createDatabaseStore(): DataCacheStore {
   return {
     async get(key) {
-      const { data, error } = await getSupabase()
-        .from('data_cache')
-        .select('value, expires_at')
-        .eq('key', key)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      if (!data) return undefined;
-      return new Date(data.expires_at as string).getTime() > Date.now() ? data.value : undefined;
+      const row = await (await collection('data_cache')).findOne({ _id: key });
+      // MongoDB removes expired entries about once a minute, so check the time too.
+      return row && row.expires_at.getTime() > Date.now() ? row.value : undefined;
     },
     async set(key, value, ttlSeconds) {
-      const { error } = await getSupabase()
-        .from('data_cache')
-        .upsert({ key, value, expires_at: new Date(Date.now() + ttlSeconds * 1000).toISOString() });
-      if (error) throw new Error(error.message);
+      const expires_at = new Date(Date.now() + ttlSeconds * 1000);
+      await (
+        await collection('data_cache')
+      ).updateOne({ _id: key }, { $set: { value, expires_at } }, { upsert: true });
     },
   };
 }
@@ -48,7 +43,7 @@ export async function withCache<T>(
   key: string,
   ttlSeconds: number,
   loader: () => Promise<T>,
-  store: DataCacheStore = createSupabaseStore()
+  store: DataCacheStore = createDatabaseStore()
 ): Promise<T> {
   try {
     const hit = await store.get(key);

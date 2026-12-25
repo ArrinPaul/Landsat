@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { parsePage } from '@/lib/api';
 import { requireAdmin } from '@/lib/require-admin';
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
+import { listAccountEvents } from '@/lib/profile-store';
 
 export async function GET(req: Request) {
   const guard = await requireAdmin();
@@ -12,32 +13,16 @@ export async function GET(req: Request) {
   const limit = 50;
   const offset = (page - 1) * limit;
 
-  const supabase = getSupabase();
-
-  let query = supabase
-    .from('account_events')
-    .select('id, event_type, metadata, created_at, users(name, email)', { count: 'exact' });
-
   const type = url.searchParams.get('type');
-  if (type && type !== 'all') {
-    query = query.eq('event_type', type);
-  }
-
-  const {
-    data: events,
-    count,
-    error,
-  } = await query.order('created_at', { ascending: false }).range(offset, offset + limit - 1);
-
-  if (error) {
-    return NextResponse.json({ error: 'Failed to fetch activity logs' }, { status: 500 });
-  }
-
-  const totalPages = Math.ceil((count ?? 0) / limit);
+  const filter = type && type !== 'all' ? { event_type: type } : {};
+  const [events, total] = await Promise.all([
+    listAccountEvents(filter, offset, limit),
+    (await collection('account_events')).countDocuments(filter),
+  ]);
 
   return NextResponse.json({
-    events: events ?? [],
-    total: count ?? 0,
-    totalPages,
+    events,
+    total,
+    totalPages: Math.ceil(total / limit),
   });
 }

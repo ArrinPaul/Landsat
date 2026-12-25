@@ -1,4 +1,4 @@
-import { getSupabase } from '@/lib/supabase';
+import { collection } from '@/lib/db';
 
 type Maintenance = { enabled: boolean; message: string };
 
@@ -21,11 +21,7 @@ export async function getMaintenance(): Promise<Maintenance> {
 }
 
 async function readMaintenance(): Promise<Maintenance> {
-  const { data } = await getSupabase()
-    .from('system_settings')
-    .select('maintenance_mode, maintenance_message')
-    .eq('id', 1)
-    .maybeSingle();
+  const data = await (await collection('system_settings')).findOne({ _id: 'settings' });
   return data?.maintenance_mode === true
     ? { enabled: true, message: data.maintenance_message ?? '' }
     : OFF;
