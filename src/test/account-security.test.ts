@@ -3,11 +3,13 @@ import { hasDatabase, openTestDatabase } from './database';
 
 const { db, state } = await openTestDatabase('accounts');
 let cookie: string | undefined;
+let eventsHang = false;
 
 vi.mock('@/lib/db', async (original) => {
   const real = await original<typeof import('@/lib/db')>();
   const collection: typeof real.collection = async (name) => {
     if (state.down) throw new Error('database is down');
+    if (eventsHang && name === 'account_events') return new Promise<never>(() => {});
     return real.collection(name);
   };
   return { ...real, collection };
@@ -57,6 +59,7 @@ async function signUp(email = 'a@example.com') {
 beforeEach(() => {
   process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
   cookie = undefined;
+  eventsHang = false;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -139,6 +142,13 @@ describe.skipIf(!hasDatabase)('login and registration', () => {
     expect((await login(send('{bad'))).status).toBe(400);
     expect((await register(send('{bad'))).status).toBe(400);
   });
+
+  it('does not wait for the event log on a failed login, which would reveal the account', async () => {
+    await signUp();
+    eventsHang = true;
+    const res = await login(send({ email: 'a@example.com', password: 'nope' }));
+    expect(res.status).toBe(401);
+  }, 10_000);
 
   it('records sign-ups, logins and failed logins', async () => {
     await signUp();
