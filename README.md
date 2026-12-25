@@ -319,7 +319,7 @@ LandSat/
 
 ## Deployment
 
-The app runs on Render as a Node web service: build with `npm ci --include=dev && npm run build`, start with `npm run start`. Set the variables from [Configuration](#configuration) as secrets. In Render, set auto-deploy to "After CI checks pass" so a failing `main` never ships. The job queue lives in process memory, so each instance has its own.
+The app runs on [Render](https://render.com). `render.yaml` holds the set-up: in Render choose **New → Blueprint**, pick this repository and enter the secrets it asks for. It deploys `main` only after the CI checks pass. Allow Render's outbound addresses in the Atlas network access list.
 
 `infra/gcp/` holds definitions for a larger batch pipeline (preprocess, train and inference Cloud Run jobs, a workflow, Pub/Sub topics, alerts and a budget). They are infrastructure definitions only, and the app does not call them today.
 

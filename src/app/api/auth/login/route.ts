@@ -39,7 +39,8 @@ export async function POST(req: Request) {
 
     const isMatch = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
     if (!user || !isMatch) {
-      if (user) await recordAccountEvent(user._id, 'login_failed');
+      // Not awaited: a slower reply would reveal that this account exists.
+      if (user) void recordAccountEvent(user._id, 'login_failed');
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
     if (user.disabled) {

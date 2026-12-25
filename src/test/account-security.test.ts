@@ -144,8 +144,10 @@ describe.skipIf(!hasDatabase)('login and registration', () => {
     await signUp();
     await login(send({ email: 'a@example.com', password: PASSWORD }));
     await login(send({ email: 'a@example.com', password: 'nope' }));
-    const events = await db.collection('account_events').find().sort({ created_at: 1 }).toArray();
-    expect(events.map((e) => e.event_type)).toEqual(['signup', 'login', 'login_failed']);
+    await vi.waitFor(async () => {
+      const events = await db.collection('account_events').find().sort({ created_at: 1 }).toArray();
+      expect(events.map((e) => e.event_type)).toEqual(['signup', 'login', 'login_failed']);
+    });
   });
 });
 
