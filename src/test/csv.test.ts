@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateCsv, parseCsv } from '@/lib/csv';
+import { generateCsv, parseCsv, toCsv } from '@/lib/csv';
 
 describe('csv helpers', () => {
   const t = (key: string) => key;
@@ -22,15 +22,25 @@ describe('csv helpers', () => {
   });
 
   it('parses quoted date/value rows with commas and escaped quotes', () => {
-    const parsed = parseCsv('date,value\n"2026-01-01","0.55"\n"2026-01,02","0.61"\n"2026-01-03","""0.73"""', t);
+    const parsed = parseCsv(
+      'date,value\n"2026-01-01","0.55"\n"2026-01,02","0.61"\n"2026-01-03","""0.73"""',
+      t
+    );
 
     if ('error' in parsed) {
       throw new Error(parsed.error);
     }
 
-    expect(parsed).toHaveLength(2);
-    expect(parsed[0]).toEqual({ date: '2026-01-01', value: 0.55 });
-    expect(parsed[1]).toEqual({ date: '2026-01,02', value: 0.61 });
+    expect(parsed).toEqual([{ date: '2026-01-01', value: 0.55 }]);
+  });
+
+  it('rejects dates that are impossible or ambiguous, and drops the time', () => {
+    expect(parseCsv('date,value\n2026-02-31,1\n05/06/2026,1\nsoon,1', t)).toEqual({
+      error: 'dashboard.csv.error.parse',
+    });
+    expect(parseCsv('date,value\n2026-02-28T23:30:00Z,1', t)).toEqual([
+      { date: '2026-02-28', value: 1 },
+    ]);
   });
 
   it('escapes formula-like values during csv generation', () => {
@@ -76,5 +86,11 @@ describe('csv helpers', () => {
 
     expect(csv).toContain("'+SUM(A1:A2)");
     expect(csv).toContain("'@cmd");
+  });
+
+  it('neutralises formulas but leaves numbers usable', () => {
+    expect(toCsv([['=HYPERLINK("x")', '+1+1', '@cmd', '-2+3', '-0.31', 12, null]])).toBe(
+      `"'=HYPERLINK(""x"")",'+1+1,'@cmd,'-2+3,-0.31,12,`
+    );
   });
 });

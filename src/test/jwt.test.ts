@@ -8,13 +8,23 @@ beforeAll(() => {
 
 describe('session tokens', () => {
   it('round-trips a signed session', async () => {
-    const token = await signSession({ userId: 'u1', email: 'a@b.com', role: 'admin' });
+    const token = await signSession({
+      userId: 'u1',
+      email: 'a@b.com',
+      role: 'admin',
+      sessionVersion: 2,
+    });
     const session = await verifySession(token);
-    expect(session).toEqual({ userId: 'u1', email: 'a@b.com', role: 'admin' });
+    expect(session).toEqual({ userId: 'u1', email: 'a@b.com', role: 'admin', sessionVersion: 2 });
   });
 
   it('rejects a tampered token', async () => {
-    const token = await signSession({ userId: 'u1', email: 'a@b.com', role: 'viewer' });
+    const token = await signSession({
+      userId: 'u1',
+      email: 'a@b.com',
+      role: 'viewer',
+      sessionVersion: 2,
+    });
     const tampered = token.slice(0, -2) + (token.endsWith('a') ? 'b' : 'a');
     expect(await verifySession(tampered)).toBeNull();
   });
@@ -24,7 +34,12 @@ describe('session tokens', () => {
   });
 
   it('normalizes an unknown role to viewer instead of trusting the claim', async () => {
-    const token = await signSession({ userId: 'u2', email: 'x@y.com', role: 'admin' });
+    const token = await signSession({
+      userId: 'u2',
+      email: 'x@y.com',
+      role: 'admin',
+      sessionVersion: 2,
+    });
     // Simulate a payload that smuggled an unexpected role value.
     const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
     expect(['viewer', 'analyst', 'admin']).toContain(payload.role);

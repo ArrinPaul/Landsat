@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import React, { useRef, useState } from "react";
-import { cn } from "@/lib/utils";
+import React, { useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
 
 interface TiltCardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -19,11 +19,11 @@ export function TiltCard({ children, className, ...props }: TiltCardProps) {
     const y = e.clientY - rect.top;
     const centerX = rect.width / 2;
     const centerY = rect.height / 2;
-    
+
     // Rotate slightly based on mouse position relative to center
-    const tiltX = ((y - centerY) / centerY) * -10; 
+    const tiltX = ((y - centerY) / centerY) * -10;
     const tiltY = ((x - centerX) / centerX) * 10;
-    
+
     setRotateX(tiltX);
     setRotateY(tiltY);
   };
@@ -34,10 +34,7 @@ export function TiltCard({ children, className, ...props }: TiltCardProps) {
   };
 
   return (
-    <div 
-      className={cn("[perspective:1000px] group", className)}
-      {...props}
-    >
+    <div className={cn('[perspective:1000px] group', className)} {...props}>
       <div
         ref={cardRef}
         onMouseMove={handleMouseMove}

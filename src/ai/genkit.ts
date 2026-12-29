@@ -1,6 +1,11 @@
-import {genkit, z} from 'genkit';
-import {googleAI} from '@genkit-ai/google-genai';
-import { generateWithFallback as generateWithMultiProvider, getProviderStatus, getProviderLimits, AIProvider } from './providers';
+import { genkit, z } from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
+import {
+  generateWithFallback as generateWithMultiProvider,
+  getProviderStatus,
+  getProviderLimits,
+  AIProvider,
+} from './providers';
 
 // Ensure Genkit can find the API key by mapping GEMINI_API_KEY to GOOGLE_GENAI_API_KEY if needed
 if (process.env.GEMINI_API_KEY && !process.env.GOOGLE_GENAI_API_KEY) {
@@ -13,8 +18,16 @@ const availableProviders = Object.entries(providerStatus)
   .filter(([_, available]) => available)
   .map(([provider]) => provider);
 
-console.log('[AI] Primary Model Status:', (process.env.GEMINI_API_KEY || process.env.GOOGLE_GENAI_API_KEY) ? 'READY (Gemini)' : 'MISSING (Gemini)');
-console.log('[AI] Fallback Providers:', availableProviders.length > 0 ? availableProviders.join(', ') : 'NONE - Check .env file');
+console.log(
+  '[AI] Primary Model Status:',
+  process.env.GEMINI_API_KEY || process.env.GOOGLE_GENAI_API_KEY
+    ? 'READY (Gemini)'
+    : 'MISSING (Gemini)'
+);
+console.log(
+  '[AI] Fallback Providers:',
+  availableProviders.length > 0 ? availableProviders.join(', ') : 'NONE - Check .env file'
+);
 console.log('[AI] Provider Limits:', JSON.stringify(getProviderLimits(), null, 2));
 
 // Primary model configuration - using stable Gemini models
@@ -31,10 +44,10 @@ export const ai = genkit({
 
 // Model constants for use in specific flows
 export const MODELS = {
-  primary: PRIMARY_MODEL,           // gemini-3.6-flash (current recommended)
-  fallback: FALLBACK_MODEL,         // gemini-3.1-flash-lite (fast fallback)
+  primary: PRIMARY_MODEL, // gemini-3.6-flash (current recommended)
+  fallback: FALLBACK_MODEL, // gemini-3.1-flash-lite (fast fallback)
   fast: 'googleai/gemini-3.6-flash', // Fast responsive model
-  pro: 'googleai/gemini-3.7-flash',  // High capability model
+  pro: 'googleai/gemini-3.7-flash', // High capability model
 } as const;
 
 // Utility function to execute AI generation with automatic model fallback (Gemini only)
@@ -44,9 +57,9 @@ export async function generateWithGeminiFallback<T>(
 ): Promise<T> {
   const { maxRetries = 2, retryDelay = 1000 } = options || {};
   const models = [PRIMARY_MODEL, FALLBACK_MODEL];
-  
+
   let lastError: Error | null = null;
-  
+
   for (const model of models) {
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       try {
@@ -54,28 +67,32 @@ export async function generateWithGeminiFallback<T>(
       } catch (error: any) {
         lastError = error;
         const errorMessage = error?.message || '';
-        
+
         // Check if it's a rate limit error (429) or quota exceeded
-        if (errorMessage.includes('429') || 
-            errorMessage.includes('quota') || 
-            errorMessage.includes('RESOURCE_EXHAUSTED') ||
-            errorMessage.includes('rate limit')) {
-          console.warn(`Rate limit hit on ${model}, attempt ${attempt + 1}/${maxRetries}. Waiting...`);
-          await new Promise(resolve => setTimeout(resolve, retryDelay * (attempt + 1)));
+        if (
+          errorMessage.includes('429') ||
+          errorMessage.includes('quota') ||
+          errorMessage.includes('RESOURCE_EXHAUSTED') ||
+          errorMessage.includes('rate limit')
+        ) {
+          console.warn(
+            `Rate limit hit on ${model}, attempt ${attempt + 1}/${maxRetries}. Waiting...`
+          );
+          await new Promise((resolve) => setTimeout(resolve, retryDelay * (attempt + 1)));
           continue;
         }
-        
+
         // Check if it's a model not found error (404)
         if (errorMessage.includes('404') || errorMessage.includes('not found')) {
           console.warn(`Model ${model} not found, trying fallback...`);
           break; // Try next model
         }
-        
+
         // For other errors, throw immediately
         throw error;
       }
     }
   }
-  
+
   throw lastError || new Error('All AI models failed after retries');
 }

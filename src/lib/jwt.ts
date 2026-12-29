@@ -4,6 +4,8 @@ export type SessionPayload = {
   userId: string;
   email: string;
   role: 'viewer' | 'analyst' | 'admin';
+  /** Must match users.session_version; raising that column revokes older tokens. */
+  sessionVersion: number;
 };
 
 function getSecretKey(): Uint8Array {
@@ -27,12 +29,18 @@ export async function signSession(payload: SessionPayload): Promise<string> {
 export async function verifySession(token: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jose.jwtVerify(token, getSecretKey());
-    const { userId, email, role } = payload as Record<string, unknown>;
+    const { userId, email, role, sessionVersion } = payload as Record<string, unknown>;
     if (typeof userId !== 'string' || typeof email !== 'string') {
       return null;
     }
     const normalizedRole = role === 'admin' || role === 'analyst' ? role : 'viewer';
-    return { userId, email, role: normalizedRole };
+    return {
+      userId,
+      email,
+      role: normalizedRole,
+      // Tokens issued before versions existed count as version 0.
+      sessionVersion: typeof sessionVersion === 'number' ? sessionVersion : 0,
+    };
   } catch {
     return null;
   }

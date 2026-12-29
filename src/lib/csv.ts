@@ -1,5 +1,4 @@
-
-import type { MetricData, GroundTruthDataPoint } from "@/lib/types";
+import type { MetricData, GroundTruthDataPoint } from '@/lib/types';
 
 function parseCsvLine(line: string): string[] {
   const values: string[] = [];
@@ -33,7 +32,22 @@ function parseCsvLine(line: string): string[] {
   return values;
 }
 
-export function parseCsv(csvText: string, t: (key: string) => string): GroundTruthDataPoint[] | { error: string } {
+/** A calendar day as YYYY-MM-DD, or null when the text is not a real date. */
+function toIsoDay(text: string | undefined): string | null {
+  if (!text) return null;
+  // Only year-first dates: 05/06/2025 is 5 June in India and 6 May in the US.
+  const day = text.match(/^(\d{4}-\d{2}-\d{2})(?:$|[T ])/)?.[1];
+  const parsed = new Date(`${day}T00:00Z`);
+  // 2025-02-31 would otherwise become 3 March.
+  return day && !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day)
+    ? day
+    : null;
+}
+
+export function parseCsv(
+  csvText: string,
+  t: (key: string) => string
+): GroundTruthDataPoint[] | { error: string } {
   try {
     const rows = csvText.trim().split(/\r?\n/);
     const header = parseCsvLine((rows.shift() || '').toLowerCase());
@@ -44,13 +58,13 @@ export function parseCsv(csvText: string, t: (key: string) => string): GroundTru
       return { error: t('dashboard.csv.error.columns') };
     }
 
-    return rows.map(row => {
+    const points = rows.flatMap((row) => {
       const columns = parseCsvLine(row);
-      return {
-        date: columns[dateIndex],
-        value: parseFloat(columns[valueIndex]),
-      };
-    }).filter(p => !isNaN(p.value) && p.date);
+      const date = toIsoDay(columns[dateIndex]);
+      const value = Number.parseFloat(columns[valueIndex]);
+      return date && Number.isFinite(value) ? [{ date, value }] : [];
+    });
+    return points.length > 0 ? points : { error: t('dashboard.csv.error.parse') };
   } catch {
     return { error: t('dashboard.csv.error.parse') };
   }
@@ -62,42 +76,45 @@ export function parseCsv(csvText: string, t: (key: string) => string): GroundTru
 function escapeCsvValue(value: unknown): string {
   if (value === null || value === undefined) return '';
   let str = String(value);
-  
-  // Prevent CSV Injection (DDE): escape leading dangerous characters
-  if (/^[=+\-@]/.test(str)) {
+
+  // Prevent CSV Injection (DDE): escape leading dangerous characters,
+  // but leave plain negative numbers alone so spreadsheets can still add them up
+  if (/^[=+\-@\t\r]/.test(str) && !/^-?\d+(\.\d+)?$/.test(str)) {
     str = `'${str}`;
   }
-  
+
   // Handle commas, quotes, and newlines
   if (/[",\n\r]/.test(str)) {
     str = `"${str.replace(/"/g, '""')}"`;
   }
-  
+
   return str;
 }
 
+/** Builds a CSV file from rows of raw values. Use this for every export. */
+export function toCsv(rows: unknown[][]): string {
+  return rows.map((row) => row.map(escapeCsvValue).join(',')).join('\n');
+}
+
 export function generateCsv(data: MetricData[], t: (key: string) => string): string {
-  if (!data.length) return "";
+  if (!data.length) return '';
 
-  const headers = [
-    t('dashboard.metrics.table.metric'),
-    t('dashboard.metrics.table.start'),
-    t('dashboard.metrics.table.end'),
-    t('dashboard.metrics.table.change'),
-    t('dashboard.metrics.table.points')
-  ].map(h => escapeCsvValue(h)).join(',');
-
-  const rows = data.map(metric => 
+  return toCsv([
     [
-      escapeCsvValue(metric.name),
-      escapeCsvValue(metric.firstValue?.toFixed(4) ?? 'N/A'),
-      escapeCsvValue(metric.lastValue?.toFixed(4) ?? 'N/A'),
-      escapeCsvValue(metric.percentageChange?.toFixed(2) ?? 'N/A'),
-      escapeCsvValue(metric.n)
-    ].join(',')
-  );
-
-  return [headers, ...rows].join('\n');
+      t('dashboard.metrics.table.metric'),
+      t('dashboard.metrics.table.start'),
+      t('dashboard.metrics.table.end'),
+      t('dashboard.metrics.table.change'),
+      t('dashboard.metrics.table.points'),
+    ],
+    ...data.map((metric) => [
+      metric.name,
+      metric.firstValue?.toFixed(4) ?? 'N/A',
+      metric.lastValue?.toFixed(4) ?? 'N/A',
+      metric.percentageChange?.toFixed(2) ?? 'N/A',
+      metric.n,
+    ]),
+  ]);
 }
 
 export function downloadFile(content: string, fileName: string, mimeType: string) {

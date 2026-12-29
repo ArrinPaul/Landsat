@@ -1,17 +1,24 @@
-"use client";
+'use client';
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Loader2, ArrowRight, ArrowLeft, CheckCircle2, Sprout } from "lucide-react";
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Loader2, ArrowRight, ArrowLeft, CheckCircle2, Sprout } from 'lucide-react';
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useToast } from "@/hooks/use-toast";
-import { CROP_OPTIONS, GOAL_OPTIONS, IRRIGATION_OPTIONS, SOIL_OPTIONS, SEASON_OPTIONS, MACHINERY_OPTIONS } from "@/lib/farm-options";
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
+import {
+  CROP_OPTIONS,
+  GOAL_OPTIONS,
+  IRRIGATION_OPTIONS,
+  SOIL_OPTIONS,
+  SEASON_OPTIONS,
+  MACHINERY_OPTIONS,
+} from '@/lib/farm-options';
 
 type OnboardingData = {
   locationState: string;
@@ -29,21 +36,21 @@ type OnboardingData = {
 };
 
 const EMPTY: OnboardingData = {
-  locationState: "",
-  locationDistrict: "",
-  phone: "",
-  farmSizeAcres: "",
+  locationState: '',
+  locationDistrict: '',
+  phone: '',
+  farmSizeAcres: '',
   primaryCrops: [],
-  irrigationType: "",
-  soilType: "",
-  plantingSeason: "",
-  machineryAccess: "",
-  farmingExperienceYears: "",
+  irrigationType: '',
+  soilType: '',
+  plantingSeason: '',
+  machineryAccess: '',
+  farmingExperienceYears: '',
   goals: [],
-  preferredLanguage: "en",
+  preferredLanguage: 'en',
 };
 
-const STEPS = ["Location", "Farm details", "Experience & goals", "Review"];
+const STEPS = ['Location', 'Farm details', 'Experience & goals', 'Review'];
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -57,30 +64,30 @@ export default function OnboardingPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/onboarding");
+        const res = await fetch('/api/onboarding');
         if (res.status === 401) {
-          router.push("/login?next=/onboarding");
+          router.push('/login?next=/onboarding');
           return;
         }
         const json = await res.json();
         if (json.completed) {
-          router.push("/settings");
+          router.push('/settings');
           return;
         }
         if (json.profile) {
           setData({
-            locationState: json.profile.locationState || "",
-            locationDistrict: json.profile.locationDistrict || "",
-            phone: json.profile.phone || "",
-            farmSizeAcres: json.profile.farmSizeAcres?.toString() || "",
+            locationState: json.profile.locationState || '',
+            locationDistrict: json.profile.locationDistrict || '',
+            phone: json.profile.phone || '',
+            farmSizeAcres: json.profile.farmSizeAcres?.toString() || '',
             primaryCrops: json.profile.primaryCrops || [],
-            irrigationType: json.profile.irrigationType || "",
-            soilType: json.profile.soilType || "",
-            plantingSeason: json.profile.plantingSeason || "",
-            machineryAccess: json.profile.machineryAccess || "",
-            farmingExperienceYears: json.profile.farmingExperienceYears?.toString() || "",
+            irrigationType: json.profile.irrigationType || '',
+            soilType: json.profile.soilType || '',
+            plantingSeason: json.profile.plantingSeason || '',
+            machineryAccess: json.profile.machineryAccess || '',
+            farmingExperienceYears: json.profile.farmingExperienceYears?.toString() || '',
             goals: json.profile.goals || [],
-            preferredLanguage: json.profile.preferredLanguage || "en",
+            preferredLanguage: json.profile.preferredLanguage || 'en',
           });
         }
         setStep(Math.min(json.step ?? 0, STEPS.length - 1));
@@ -97,12 +104,13 @@ export default function OnboardingPage() {
   function validateStep(): boolean {
     const next: Record<string, string> = {};
     if (step === 0) {
-      if (!data.locationState.trim()) next.locationState = "State is required";
-      if (!data.locationDistrict.trim()) next.locationDistrict = "District is required";
+      if (!data.locationState.trim()) next.locationState = 'State is required';
+      if (!data.locationDistrict.trim()) next.locationDistrict = 'District is required';
     }
     if (step === 1) {
-      if (!data.farmSizeAcres || Number(data.farmSizeAcres) <= 0) next.farmSizeAcres = "Enter a valid farm size";
-      if (data.primaryCrops.length === 0) next.primaryCrops = "Select at least one crop";
+      if (!data.farmSizeAcres || Number(data.farmSizeAcres) <= 0)
+        next.farmSizeAcres = 'Enter a valid farm size';
+      if (data.primaryCrops.length === 0) next.primaryCrops = 'Select at least one crop';
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -111,9 +119,9 @@ export default function OnboardingPage() {
   async function persist(complete: boolean) {
     setSaving(true);
     try {
-      const res = await fetch("/api/onboarding", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           step,
           complete,
@@ -126,10 +134,10 @@ export default function OnboardingPage() {
           },
         }),
       });
-      if (!res.ok) throw new Error("Failed to save your progress");
+      if (!res.ok) throw new Error('Failed to save your progress');
       return true;
     } catch (err: any) {
-      toast({ title: "Couldn't save", description: err.message, variant: "destructive" });
+      toast({ title: "Couldn't save", description: err.message, variant: 'destructive' });
       return false;
     } finally {
       setSaving(false);
@@ -146,8 +154,8 @@ export default function OnboardingPage() {
   async function handleComplete() {
     const ok = await persist(true);
     if (!ok) return;
-    toast({ title: "You're all set", description: "Welcome to Earth Insights." });
-    router.push("/dashboard");
+    toast({ title: "You're all set", description: 'Welcome to Earth Insights.' });
+    router.push('/dashboard');
     router.refresh();
   }
 
@@ -185,10 +193,10 @@ export default function OnboardingPage() {
           <CardHeader>
             <CardTitle>{STEPS[step]}</CardTitle>
             <CardDescription>
-              {step === 0 && "Where is your farm located?"}
-              {step === 1 && "Tell us about your fields so we can tailor advisories."}
-              {step === 2 && "A bit about your experience and what you want to achieve."}
-              {step === 3 && "Review your details before finishing setup."}
+              {step === 0 && 'Where is your farm located?'}
+              {step === 1 && 'Tell us about your fields so we can tailor advisories.'}
+              {step === 2 && 'A bit about your experience and what you want to achieve.'}
+              {step === 3 && 'Review your details before finishing setup.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -202,7 +210,9 @@ export default function OnboardingPage() {
                       value={data.locationState}
                       onChange={(e) => setData({ ...data, locationState: e.target.value })}
                     />
-                    {errors.locationState && <p className="text-sm text-destructive">{errors.locationState}</p>}
+                    {errors.locationState && (
+                      <p className="text-sm text-destructive">{errors.locationState}</p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="district">District *</Label>
@@ -240,7 +250,9 @@ export default function OnboardingPage() {
                     value={data.farmSizeAcres}
                     onChange={(e) => setData({ ...data, farmSizeAcres: e.target.value })}
                   />
-                  {errors.farmSizeAcres && <p className="text-sm text-destructive">{errors.farmSizeAcres}</p>}
+                  {errors.farmSizeAcres && (
+                    <p className="text-sm text-destructive">{errors.farmSizeAcres}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label>Primary crops *</Label>
@@ -257,7 +269,9 @@ export default function OnboardingPage() {
                       </label>
                     ))}
                   </div>
-                  {errors.primaryCrops && <p className="text-sm text-destructive">{errors.primaryCrops}</p>}
+                  {errors.primaryCrops && (
+                    <p className="text-sm text-destructive">{errors.primaryCrops}</p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="irrigation">Irrigation type</Label>
@@ -347,7 +361,9 @@ export default function OnboardingPage() {
                       <label key={goal} className="flex items-center gap-2 text-sm">
                         <Checkbox
                           checked={data.goals.includes(goal)}
-                          onCheckedChange={() => setData({ ...data, goals: toggle(data.goals, goal) })}
+                          onCheckedChange={() =>
+                            setData({ ...data, goals: toggle(data.goals, goal) })
+                          }
                         />
                         {goal}
                       </label>
@@ -359,15 +375,24 @@ export default function OnboardingPage() {
 
             {step === 3 && (
               <div className="space-y-3 text-sm">
-                <ReviewRow label="Location" value={`${data.locationDistrict}, ${data.locationState}`} />
-                <ReviewRow label="Farm size" value={data.farmSizeAcres ? `${data.farmSizeAcres} acres` : "—"} />
-                <ReviewRow label="Primary crops" value={data.primaryCrops.join(", ") || "—"} />
-                <ReviewRow label="Irrigation" value={data.irrigationType || "—"} />
-                <ReviewRow label="Soil Type" value={data.soilType || "—"} />
-                <ReviewRow label="Planting Season" value={data.plantingSeason || "—"} />
-                <ReviewRow label="Machinery Access" value={data.machineryAccess || "—"} />
-                <ReviewRow label="Experience" value={data.farmingExperienceYears ? `${data.farmingExperienceYears} years` : "—"} />
-                <ReviewRow label="Goals" value={data.goals.join(", ") || "—"} />
+                <ReviewRow
+                  label="Location"
+                  value={`${data.locationDistrict}, ${data.locationState}`}
+                />
+                <ReviewRow
+                  label="Farm size"
+                  value={data.farmSizeAcres ? `${data.farmSizeAcres} acres` : '—'}
+                />
+                <ReviewRow label="Primary crops" value={data.primaryCrops.join(', ') || '—'} />
+                <ReviewRow label="Irrigation" value={data.irrigationType || '—'} />
+                <ReviewRow label="Soil Type" value={data.soilType || '—'} />
+                <ReviewRow label="Planting Season" value={data.plantingSeason || '—'} />
+                <ReviewRow label="Machinery Access" value={data.machineryAccess || '—'} />
+                <ReviewRow
+                  label="Experience"
+                  value={data.farmingExperienceYears ? `${data.farmingExperienceYears} years` : '—'}
+                />
+                <ReviewRow label="Goals" value={data.goals.join(', ') || '—'} />
               </div>
             )}
 

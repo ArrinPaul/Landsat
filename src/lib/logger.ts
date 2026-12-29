@@ -9,7 +9,8 @@ const order: Record<LogLevel, number> = {
   error: 40,
 };
 
-const envLevel = (process.env.LOG_LEVEL?.toLowerCase() as LogLevel | undefined) ??
+const envLevel =
+  (process.env.LOG_LEVEL?.toLowerCase() as LogLevel | undefined) ??
   (process.env.NODE_ENV === 'development' ? 'debug' : 'info');
 
 const currentLevel = order[envLevel] ? envLevel : 'info';

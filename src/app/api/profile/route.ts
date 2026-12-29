@@ -1,21 +1,20 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { profileFieldsSchema } from '@/lib/account-schemas';
+import { parseBody } from '@/lib/api';
 import { getAuthContext } from '@/lib/auth';
 import { getProfile, recordAccountEvent, upsertProfile } from '@/lib/profile-store';
-import { getSupabase } from '@/lib/supabase';
+import { collection, withId } from '@/lib/db';
 
-const profileUpdateSchema = z.object({
-  name: z.string().min(2).optional(),
-  phone: z.string().optional(),
-  locationState: z.string().min(1).optional(),
-  locationDistrict: z.string().min(1).optional(),
-  farmSizeAcres: z.coerce.number().positive().optional(),
-  primaryCrops: z.array(z.string()).optional(),
-  farmingExperienceYears: z.coerce.number().min(0).optional(),
-  preferredLanguage: z.string().optional(),
-  irrigationType: z.string().optional(),
-  goals: z.array(z.string()).optional(),
-  avatarUrl: z.string().url().optional().or(z.literal('')),
+const profileUpdateSchema = profileFieldsSchema.extend({
+  name: z.string().trim().min(2).max(100).optional(),
+  avatarUrl: z
+    .string()
+    .max(2000)
+    .url()
+    .refine((url) => url.startsWith('https://'), 'Must be an https address')
+    .or(z.literal(''))
+    .optional(),
 });
 
 export async function GET() {
@@ -24,13 +23,13 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = getSupabase();
-  const [{ data: user }, profile] = await Promise.all([
-    supabase.from('users').select('id, name, email, created_at').eq('id', auth.userId).single(),
+  const users = await collection('users');
+  const [user, profile] = await Promise.all([
+    users.findOne({ _id: auth.userId }, { projection: { name: 1, email: 1, created_at: 1 } }),
     getProfile(auth.userId),
   ]);
 
-  return NextResponse.json({ user, profile });
+  return NextResponse.json({ user: user && withId(user), profile });
 }
 
 export async function PATCH(req: Request) {
@@ -39,23 +38,17 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await req.json();
-  const result = profileUpdateSchema.safeParse(body);
-  if (!result.success) {
-    return NextResponse.json({ error: 'Invalid input', details: result.error.flatten() }, { status: 400 });
-  }
-
-  const { name, ...profileFields } = result.data;
+  const parsed = await parseBody(req, profileUpdateSchema);
+  if ('response' in parsed) return parsed.response;
+  const { name, ...profileFields } = parsed.data;
 
   try {
     if (name) {
-      const supabase = getSupabase();
-      const { error: nameError } = await supabase.from('users').update({ name }).eq('id', auth.userId);
-      if (nameError) throw new Error(nameError.message);
+      await (await collection('users')).updateOne({ _id: auth.userId }, { $set: { name } });
     }
 
     const profile = await upsertProfile(auth.userId, profileFields);
-    await recordAccountEvent(auth.userId, 'profile_updated', { fields: Object.keys(result.data) });
+    await recordAccountEvent(auth.userId, 'profile_updated', { fields: Object.keys(parsed.data) });
     return NextResponse.json({ success: true, profile });
   } catch (err: any) {
     console.error('Profile update error:', err);

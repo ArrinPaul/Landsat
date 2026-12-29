@@ -7,12 +7,11 @@ import {
   DateStringSchema,
   GenerateReportActionSchema,
   GeocodeActionSchema,
-  PredictCropYieldActionSchema,
+  GrowingConditionsActionSchema,
   ScenarioAnalysisActionSchema,
   SuggestCoordinatesActionSchema,
   SuggestCropActionSchema,
   TextToSpeechActionSchema,
-  TimelapseVideoActionSchema,
 } from '@/lib/action-schemas';
 
 describe('action contract schemas', () => {
@@ -26,7 +25,12 @@ describe('action contract schemas', () => {
 
   it('parses compute metrics input', () => {
     expect(
-      ComputeMetricsInputActionSchema.parse({ latitude: 11, longitude: 72, startDate: '2026-01-01', endDate: '2026-02-01' })
+      ComputeMetricsInputActionSchema.parse({
+        latitude: 11,
+        longitude: 72,
+        startDate: '2026-01-01',
+        endDate: '2026-02-01',
+      })
     ).toBeTruthy();
   });
 
@@ -40,17 +44,10 @@ describe('action contract schemas', () => {
 
   it('parses report generation input', () => {
     expect(
-      GenerateReportActionSchema.parse({ metricsData: 'x', location: 'loc', dateRange: '2026-01-01 to 2026-01-30' })
-    ).toBeTruthy();
-  });
-
-  it('parses timelapse input', () => {
-    expect(
-      TimelapseVideoActionSchema.parse({
-        metricName: 'NDVI',
-        locationDescription: 'NYC',
-        startDate: '2026-01-01',
-        endDate: '2026-02-01',
+      GenerateReportActionSchema.parse({
+        metricsData: 'x',
+        location: 'loc',
+        dateRange: '2026-01-01 to 2026-01-30',
       })
     ).toBeTruthy();
   });
@@ -60,7 +57,9 @@ describe('action contract schemas', () => {
     expect(
       SuggestCropActionSchema.parse({ latitude: 1, longitude: 2, climateDescription: 'humid' })
     ).toBeTruthy();
-    expect(PredictCropYieldActionSchema.parse({ latitude: 1, longitude: 2 })).toBeTruthy();
+    expect(GrowingConditionsActionSchema.safeParse({ latitude: 1, longitude: 2 }).success).toBe(
+      false
+    );
     expect(
       AdvancedCropAdviceActionSchema.parse({
         crop: 'Wheat',
@@ -73,7 +72,11 @@ describe('action contract schemas', () => {
 
   it('parses scenario and text schemas', () => {
     expect(
-      ScenarioAnalysisActionSchema.parse({ latitude: 4, longitude: 5, scenarioDescription: 'warming by 2C' })
+      ScenarioAnalysisActionSchema.parse({
+        latitude: 4,
+        longitude: 5,
+        scenarioDescription: 'warming by 2C',
+      })
     ).toBeTruthy();
     expect(TextToSpeechActionSchema.parse({ text: 'hello' })).toBeTruthy();
   });

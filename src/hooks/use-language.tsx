@@ -1,7 +1,9 @@
-"use client";
+'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import english from '@/locales/en.json';
 import { getUserPreferencesAction, saveUserPreferencesAction } from '@/lib/actions';
+import { settle } from '@/lib/utils';
 
 // Define the shape of the context
 interface LanguageContextType {
@@ -25,7 +27,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
   useEffect(() => {
     void (async () => {
-      const remote = await getUserPreferencesAction();
+      const remote = await settle(getUserPreferencesAction());
       if (remote.data?.language) {
         setLanguage(remote.data.language);
         return;
@@ -44,30 +46,30 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
       setTranslations(response.default);
     } catch (error) {
       console.error(`Could not load translations for ${lang}`, error);
-      // Fallback to English if the selected language fails to load
-      const fallback = await import(`@/locales/en.json`);
-      setTranslations(fallback.default);
+      setTranslations(english);
     }
   }, []);
 
   useEffect(() => {
     fetchTranslations(language);
+    document.documentElement.lang = language;
   }, [language, fetchTranslations]);
 
   const t = (key: string, options?: Record<string, string | number>): string => {
-    let translation = translations[key] || key;
+    const fallback = (english as Record<string, string>)[key];
+    let translation = translations[key] || fallback || key;
     if (options) {
-      Object.keys(options).forEach(placeholder => {
-        translation = translation.replace(`{{${placeholder}}}`, String(options[placeholder]));
+      Object.keys(options).forEach((placeholder) => {
+        translation = translation.replaceAll(`{${placeholder}}`, String(options[placeholder]));
       });
     }
     return translation;
   };
-  
+
   const handleSetLanguage = (lang: string) => {
     setLanguage(lang);
     window.localStorage.setItem('earth-insights.language', lang);
-    void saveUserPreferencesAction({ language: lang });
+    void settle(saveUserPreferencesAction({ language: lang }));
   };
 
   return (

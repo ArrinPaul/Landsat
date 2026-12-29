@@ -1,14 +1,16 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
+import { emailSchema } from '@/lib/account-schemas';
+import { parseBody } from '@/lib/api';
 import { getAuthContext } from '@/lib/auth';
 import { recordAccountEvent } from '@/lib/profile-store';
-import { signSession, SESSION_COOKIE } from '@/lib/jwt';
-import { getSupabase } from '@/lib/supabase';
+import { withinRateLimit } from '@/lib/rate-limit';
+import { collection, isDuplicate } from '@/lib/db';
 
 const emailUpdateSchema = z.object({
-  newEmail: z.string().email(),
-  currentPassword: z.string().min(1),
+  newEmail: emailSchema,
+  currentPassword: z.string().min(1).max(200),
 });
 
 export async function PATCH(req: Request) {
@@ -17,59 +19,32 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await req.json();
-  const result = emailUpdateSchema.safeParse(body);
-  if (!result.success) {
-    return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
+  const parsed = await parseBody(req, emailUpdateSchema);
+  if ('response' in parsed) return parsed.response;
+  const { newEmail, currentPassword } = parsed.data;
+
+  if (!(await withinRateLimit(`reauth:${auth.userId}`, 10, 15 * 60))) {
+    return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 });
   }
-  const { newEmail, currentPassword } = result.data;
 
-  const supabase = getSupabase();
-
-  const { data: user } = await supabase
-    .from('users')
-    .select('id, password_hash, role')
-    .eq('id', auth.userId)
-    .single();
-
-  if (!user || !user.password_hash) {
+  const users = await collection('users');
+  const user = await users.findOne({ _id: auth.userId });
+  if (!user) {
     return NextResponse.json({ error: 'Account not found' }, { status: 404 });
   }
-
-  const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
-  if (!isMatch) {
+  if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
     return NextResponse.json({ error: 'Current password is incorrect' }, { status: 401 });
   }
 
-  const { data: existing } = await supabase
-    .from('users')
-    .select('id')
-    .eq('email', newEmail)
-    .single();
-  if (existing && existing.id !== auth.userId) {
+  try {
+    await users.updateOne({ _id: auth.userId }, { $set: { email: newEmail } });
+  } catch (error: unknown) {
+    if (!isDuplicate(error)) throw error;
     return NextResponse.json({ error: 'That email is already in use' }, { status: 409 });
   }
 
-  const { error: updateError } = await supabase
-    .from('users')
-    .update({ email: newEmail })
-    .eq('id', auth.userId);
-  if (updateError) {
-    return NextResponse.json({ error: 'Failed to update email' }, { status: 500 });
-  }
+  await recordAccountEvent(auth.userId, 'email_changed');
 
-  await recordAccountEvent(auth.userId, 'email_changed', {});
-
-  const token = await signSession({ userId: user.id, email: newEmail, role: user.role });
-  const response = NextResponse.json({ success: true, email: newEmail });
-  response.cookies.set({
-    name: SESSION_COOKIE,
-    value: token,
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 7 * 24 * 60 * 60,
-  });
-  return response;
+  // No new cookie needed: the session reads the email from the database.
+  return NextResponse.json({ success: true, email: newEmail });
 }

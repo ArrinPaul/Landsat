@@ -50,3 +50,9 @@ firestore-debug.log
 # Claude Code agent skills (local tooling, not app code)
 .agents/
 skills-lock.json
+
+# Local working files that must never be published
+.claude/
+.superpowers/
+.venv/
+digest.txt

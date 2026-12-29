@@ -1,65 +1,65 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getSupabase } from '@/lib/supabase';
-import { signSession, SESSION_COOKIE } from '@/lib/jwt';
 import { z } from 'zod';
+import { emailSchema } from '@/lib/account-schemas';
+import { parseBody } from '@/lib/api';
+import { recordAccountEvent } from '@/lib/profile-store';
+import { clientIp, withinRateLimit } from '@/lib/rate-limit';
+import { setSessionCookie } from '@/lib/session';
+import { collection } from '@/lib/db';
 
-const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string(),
-});
+const loginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(200) });
+
+const WINDOW_SECONDS = 15 * 60;
+// Compared against when the email is unknown, so both cases take equally long.
+const DUMMY_HASH = bcrypt.hashSync('no such account', 10);
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const result = loginSchema.safeParse(body);
-    
-    if (!result.success) {
-      return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
-    }
-    
-    const { email, password } = result.data;
-    const supabase = getSupabase();
-    
-    // Get user
-    const { data: user } = await supabase
-      .from('users')
-      .select('id, email, password_hash, role, disabled')
-      .eq('email', email)
-      .single();
+    const parsed = await parseBody(req, loginSchema);
+    if ('response' in parsed) return parsed.response;
+    const { email, password } = parsed.data;
 
-    if (!user || !user.password_hash) {
+    const ip = clientIp(req.headers);
+    const allowed = await Promise.all([
+      withinRateLimit(`login:ip:${ip}`, 50, WINDOW_SECONDS),
+      withinRateLimit(`login:email-ip:${email}:${ip}`, 10, WINDOW_SECONDS),
+      // Higher, so a stranger cannot easily lock the real owner out.
+      withinRateLimit(`login:email:${email}`, 100, WINDOW_SECONDS),
+    ]);
+    if (allowed.includes(false)) {
+      return NextResponse.json(
+        { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' },
+        { status: 429, headers: { 'Retry-After': String(WINDOW_SECONDS) } }
+      );
+    }
+
+    const users = await collection('users');
+    const user = await users.findOne({ email });
+
+    const isMatch = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
+    if (!user || !isMatch) {
+      // Not awaited: a slower reply would reveal that this account exists.
+      if (user) void recordAccountEvent(user._id, 'login_failed');
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
-
-    // Verify password
-    const isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-    }
-
     if (user.disabled) {
       return NextResponse.json({ error: 'This account has been disabled' }, { status: 403 });
     }
 
-    await supabase.from('users').update({ last_login_at: new Date().toISOString() }).eq('id', user.id);
-
-    const token = await signSession({ userId: user.id, email: user.email, role: user.role });
+    await Promise.all([
+      users.updateOne({ _id: user._id }, { $set: { last_login_at: new Date() } }),
+      recordAccountEvent(user._id, 'login'),
+    ]);
 
     const response = NextResponse.json({ success: true, message: 'Logged in successfully' });
-
-    response.cookies.set({
-      name: SESSION_COOKIE,
-      value: token,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60,
+    await setSessionCookie(response, {
+      userId: user._id,
+      email: user.email,
+      role: user.role,
+      sessionVersion: user.session_version,
     });
-
     return response;
-    
   } catch (err) {
     console.error('API /login error:', err);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
